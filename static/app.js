@@ -4,6 +4,8 @@ const state = {
   currentSubData: null,
   selectedCardIds: new Set(),
   bulkSelectMode: false,
+  subSelectedLanguages: new Set(),
+  allCardsSelectedLanguages: new Set(),
   subFilterMode: "all",
   subGradeFilter: "ALL",
   allCardsCache: [],
@@ -256,6 +258,156 @@ const PAGE_HELP_CONTENT = {
   ],
   "versions": [
     {
+      title: "v0.94.0.3 — File Drop Staging, Visual Front/Back Photo Queue & Dynamic Pokéball Physics",
+      items: [
+        "Unified File Drop Staging: Dropping a file into the Create Submission page now stages it instead of auto-creating immediately, letting you enter details and options before clicking Import & Auto-Detect.",
+        "Visual Front/Back Photo Queue & Better Detection: Lowered back-card threshold & broadened lighting tolerance, added append-friendly photo queueing, and added live Card Preview cards with 1-click Swap (⇄), Split (✂️), and Remove (✕) before importing.",
+        "Authentic Pokéball Sprites & Elastic Collisions: Refined Poké Ball, Great Ball, Ultra Ball, Master Ball, Premier Ball (reddish center band & circle), and Luxury Ball SVGs, powered by a 60fps 2D elastic collision physics engine with dynamic paths.",
+      ],
+    },
+    {
+      title: "v0.94.0.2 — Smart Front/Back Photo Pairing, Featured Photo Dropzone, Home Drop Staging & Fanatics CSV Fix",
+      items: [
+        "Smart Front/Back Photo Detection: Batch photo import now classifies each photo as Front or Back—auto-swapping reversed pairs and splitting unpaired Front-Only photos (e.g., 2 front photos) into separate cards.",
+        "Featured Photo Dropzone: Moved Batch Photo Import above Unified File Import with a highlighted border, glow, and FEATURED badge.",
+        "Home Drop Staging: Dropping a file onto the Home '+ New Submission' card now opens the Submission Creation page with the file staged so you can enter details & options before importing.",
+        "Fanatics Collectr CSV Fix: Accurately imports Card Name, Set Name, Collector Number (as Card #), Language (mapping Chinese -> Chinese (Simplified)), Grading Company, Grade, and Cert Number without polluting Card Name or importing Purchase Price.",
+      ],
+    },
+    {
+      title: "v0.94.0.1 — Restore App Script & Core Modals",
+      items: [
+        "Restored the missing app.js script tag in index.html so past submissions, stats, and all interactive views load immediately on startup.",
+        "Restored the Showcase, Toast, Welcome Update, Stop Batch Choice, and Verify Value modals that were accidentally clipped when removing the auction tracker.",
+        "Cleaned up leftover #auctions hash routing in app.js.",
+      ],
+    },
+    {
+      title: "v0.94.0.0 — Unified Drag-and-Drop Import, Photo-Pair OCR, Pokéball Sprites & Market Pull Refinement",
+      items: [
+        "Removed the unused Auction Tracking monitor, modals, and backend endpoints.",
+        "Added drag-and-drop support to the Home '+ New Submission' card and unified Submission + eBay CSV file imports into one auto-detecting drag-and-drop zone.",
+        "Added sequential Front/Back & Front-Only batch photo import with live progress popup and automatic OCR card name/number scanning.",
+        "Added an optional Default Card Language selector on submission creation so all imported/added cards inherit and lock that language.",
+        "Refined PSA Submission Form PDF parsing (extracting Set Names & Languages) and fixed Pull All Market Values to count raw cards, run 8x concurrently, and score Master Ball / Poke Ball / set matches.",
+        "Added Floating Pokéball Sprites toggle in Theme Settings and Card Background Opacity slider in Card Colors.",
+      ],
+    },
+    {
+      title: "v0.93.92.0 — Multi-Language Filter, Top-Right Bulk Select, Status Group & Delete Warning",
+      items: [
+        "Placed Select All, Deselect All, and Done on the top-right row of the Bulk Actions bar (under Exit Bulk Mode and above Delete Selected).",
+        "Grouped the Status dropdown and Set Status button inside a shared outline so they clearly work together.",
+        "Added a unique red-and-white hazard-striped confirmation modal for Delete Selected.",
+        "Upgraded the Submission and All Cards language filters to multi-select checkbox dropdowns and removed the generic Chinese option in favor of Chinese (Traditional) and Chinese (Simplified).",
+        "Added an ⓘ info tooltip next to the Fanatics / Listing bulk action button.",
+      ],
+    },
+    {
+      title: "v0.93.91.9 — Asian Pokémon TCG Languages & Bulk Deselect All",
+      items: [
+        "Added Indonesian, Thai, Chinese (Traditional), and Chinese (Simplified) across Card Detail, Bulk Edit, and Submission/All Cards language filters, plus Fanatics title parsing.",
+        "Added a Deselect All button next to Select All in the Submission page Bulk Actions bar.",
+      ],
+    },
+    {
+      title: "v0.93.91.8 — Bulk Edit Language & Manual Language Lock",
+      items: [
+        "Added a Language dropdown to the Bulk Edit modal on the Submission page (POST /api/cards/bulk-edit) to update language across multiple selected cards in one action.",
+        "Added a language_locked flag so manually set languages (via Card Detail inline edit, Bulk Edit, or card creation) are preserved and never overwritten when pulling market value or cert data.",
+      ],
+    },
+    {
+      title: "v0.93.91.7 — Fix Card Update 500 Freeze (Missing Language Parameter)",
+      items: [
+        "Fixed a 500 Internal Server Error (NameError: name 'language' is not defined) when saving card edits via PUT /api/cards/{id}, which caused the UI to freeze during card updates.",
+        "Also wired the language field into new card creation (POST /api/submissions/{id}/cards) so language is saved immediately.",
+      ],
+    },
+    {
+      title: "v0.93.91.6 — TCGplayer Language Category & Selected-Cards Grade Breakdown Share",
+      items: [
+        "Card Language Category: Automatically detects and assigns the card's Language (e.g. English, Japanese, Chinese, Korean) when pulling from TCGplayer, with an inline Language selector on Card Detail and Language search/filter support across Home, Submissions, and All Cards.",
+        "Selected Cards Share Graphic: Bulk-selecting cards and clicking Share Graphic now calculates and renders the Grade Breakdown percentages & Gem Rate strictly for the selected cards.",
+      ],
+    },
+    {
+      title: "v0.93.91.6 — Faster Market Search, Full-Height Value Box & Share Stats Update",
+      items: [
+        "Faster Market Value Search: Added HTTP connection pooling, a 5-minute in-memory search cache, parallelized TCGdex card detail lookups (tried before slow browser fallback), and concurrent execution of TCGplayer + eBay + PriceCharting pulls for graded cards.",
+        "Homepage Share Stats Infographic: Added the Not Submitted card count alongside Completed / In Grading in the overall share stats PNG.",
+        "Full-Height Hero Price Box: Stretched the large Raw/Graded Market Value box top-to-bottom on the right side of Verify Card Match with larger typography, and removed the redundant small Raw value pill under the card details.",
+      ],
+    },
+    {
+      title: "v0.93.91.6 — Live Search Progress, Hover Zoom on Options, Enter-to-Save & UI Polish",
+      items: [
+        "Verify Card Match now opens immediately with an animated searching status banner so there is no blank wait while querying TCGplayer.",
+        "Added hover-zoom previews for all candidate thumbnails and the matched card image inside Verify Card Match, plus a large theme-matched price readout on the right side of the matched card banner.",
+        "Pressing Enter in Re-Search now triggers a new search, and pressing Enter in any inline card edit field exits editing and saves changes immediately.",
+        "Styled '+ Add Card to Sub' with a distinct emerald accent button so it stands out, and restored the top-right 🗑️ delete button on individual card tiles in Submission Detail.",
+        "Upgraded Fanatics auction/Buy Now image URLs for sharper previews and tightened Sold/Ended detection so active Buy Now listings are not falsely marked Sold."
+      ]
+    },
+    {
+      title: "v0.93.91.3 — Multi-Card Search List, Cards-Only Search Links & Fanatics Premier Sync Fix",
+      items: [
+        "Removed duplicate backend route shadowing so TCGplayer Cards-only search, inline Re-Search (?q=), and the clickable multi-card options list all execute reliably.",
+        "Added fast TCGplayer English Pokémon Cards-only JSON search + fixed headless Playwright fallback so searches like 'mega rayquaza ex' return up to 16 card options in the Verify Card Match list.",
+        "Fixed Search TCGplayer and Search PriceCharting buttons to always open the filtered Cards-only TCGplayer URL and PriceCharting search-products URL instead of direct or /all/ URLs.",
+        "Updated Fanatics Auctions default URL to /activity/selling/active/auction (alongside /buy-now and /premier) and added browser profile locking to prevent Playwright 500 errors on Premier Auctions."
+      ]
+    },
+    {
+      title: "v0.93.91.2 — TCGplayer Cards-Only Search & Full Card Options List",
+      items: [
+        "Switched card value searches to TCGplayer's English Pokémon Cards-only search URL (ProductTypeName=Cards) to strip out sealed boxes, packs, and accessories.",
+        "Prioritized live TCGplayer Cards-only search first so queries like 'Mega Rayquaza EX' return all matching card versions in the clickable Verify Card Match list.",
+        "Updated Search TCGplayer buttons in single and bulk verification popups to open the same filtered Cards-only search.",
+      ],
+    },
+    {
+      title: "v0.93.91.2 — Reliable Card Match Images, Auto Front Photo Pull & Inline Re-Search",
+      items: [
+        "Fixed broken card match thumbnails by pulling verified TCGplayer product/CDN images with automatic fallback.",
+        "Automatically downloads and saves the matched card's front image when a card has no raw front photo uploaded yet.",
+        "Expanded multi-version candidate extraction and added an inline Re-Search bar inside the Verify Card Match popup.",
+      ],
+    },
+    {
+      title: "v0.93.91.2 — Name + Number Search, Clickable Match Picker & Hi-Res Auction Hover Zoom",
+      items: [
+        "Removed Set Name from card value search queries so lookups search strictly by Card Name + Card #.",
+        "Added a clickable Multiple Matches Found list inside the Verify Card Match popup whenever a search returns multiple cards.",
+        "Enlarged mouse-over auction image previews and improved Fanatics image URL unwrapping/srcset selection for sharper high-res photos.",
+      ],
+    },
+    {
+      title: "v0.93.91.2 — Scanner Basic Filter, Buy Now No-Timer, Auction Hover Zoom & Fanatics Buttons",
+      items: [
+        "Filtered out 'Basic' / 'Basig' OCR misreads so card photo scanning skips rarity/stage labels and captures the actual Pokémon name.",
+        "Re-enabled the What's New popup automatically on every new version install and scoped it to show only the latest release's changes.",
+        "Removed timers from Buy Now listings so they no longer count down or flip to Ended, and added mouse-over image zoom to Auction cards.",
+        "Replaced the single Fanatics Selling button with a Fanatics card offering Import Buy Now, Import Auctions, and Import Premier Auctions.",
+        "Added info (ⓘ) tooltips across Auctions, Card Scanner, and Value Verification controls.",
+      ],
+    },
+    {
+      title: "v0.93.91.2 — Reliable Card OCR, PriceCharting Search & Fanatics Sync Fixes",
+      items: [
+        "Added pure-Python RapidOCR (rapidocr-onnxruntime) as primary card scanner with tighter top-name & bottom-number crops, plus WinRT/Tesseract fallbacks.",
+        "Added Search PriceCharting buttons alongside Search TCGplayer in both single and bulk Verify Card Match modals.",
+        "Updated Fanatics Selling sync to default to /activity/selling/active/buy-now, filter out analytics/SDK noise (Braze/Amplitude), unwrap high-res images, and prevent false 'Ended' statuses or SQLite database-locked errors during refresh.",
+      ],
+    },
+    {
+      title: "v0.93.91.2 — 3-Column Card Detail Redesign & Inline Identity Editing",
+      items: [
+        "Redesigned Individual Card Detail into a 3-column layout: large main photo + 4-thumbnail switcher on the left, condensed equal-size Cert & Grade list in the middle, and combined Valuation, Costs & Profit on the right.",
+        "Added inline-editable Card Name, Set Name, Card #, and Year in the hero header, consolidated Pull/Link buttons above Column 3, and placed Manual Pricing Link above Notes.",
+      ],
+    },
+    {
       title: "v0.93.2 — Stop Import Keep/Delete Race Fix & Instant Request Abort",
       items: [
         "Removed the legacy auto-delete cancel handler on Smart Import so clicking Stop Import no longer deletes the submission before the Keep vs. Delete prompt appears.",
@@ -321,7 +473,7 @@ function renderHelpTab(tabId) {
   if (!body) return;
   const welcomeToggleHtml = active === "versions"
     ? `<label style="display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:12px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);cursor:pointer;font-size:13px;">
-        <input type="checkbox" id="howto-show-welcome-cb" ${localStorage.getItem("tcg_vault_welcome_disabled") !== "1" ? "checked" : ""} />
+        <input type="checkbox" id="howto-show-welcome-cb" ${localStorage.getItem("tcg_vault_welcome_disabled_ver") !== CURRENT_APP_VERSION ? "checked" : ""} />
         <span>Show "What's New" welcome popup on app startup</span>
       </label>`
     : "";
@@ -338,7 +490,8 @@ function renderHelpTab(tabId) {
   const wCb = $("howto-show-welcome-cb");
   if (wCb) {
     wCb.addEventListener("change", () => {
-      localStorage.setItem("tcg_vault_welcome_disabled", wCb.checked ? "0" : "1");
+      if (wCb.checked) localStorage.removeItem("tcg_vault_welcome_disabled_ver");
+      else localStorage.setItem("tcg_vault_welcome_disabled_ver", CURRENT_APP_VERSION);
       showToast(wCb.checked ? "Welcome popup enabled for future updates." : "Welcome popup disabled.");
     });
   }
@@ -356,6 +509,193 @@ function applyTheme(themeName) {
     btn.classList.toggle("active", btn.dataset.themeChoice === chosen);
   });
 }
+
+function applyCardOpacity(pct) {
+  const num = Math.max(35, Math.min(100, Number(pct) || 100));
+  document.documentElement.style.setProperty("--card-opacity", (num / 100).toFixed(2));
+  localStorage.setItem("tcg_card_opacity", String(num));
+  if ($("card-opacity-slider")) $("card-opacity-slider").value = String(num);
+  if ($("card-opacity-val")) $("card-opacity-val").textContent = `${num}%`;
+}
+
+let _pokeballAnimRaf = null;
+
+function _pokeballSvgMarkup(variantIdx) {
+  const kind = variantIdx % 6; // 0: Pokeball, 1: Great, 2: Ultra, 3: Master, 4: Premier, 5: Luxury
+  const id = `pb_${variantIdx}_${Math.floor(Math.random() * 100000)}`;
+  let topCol = "#dc2626";
+  let botCol = "#f8fafc";
+  let bandCol = "#0f172a";
+  let ringStroke = "#0f172a";
+  let btnFill = "#f8fafc";
+  let centerDot = "#e2e8f0";
+  let extra = "";
+
+  if (kind === 1) {
+    // Great Ball: blue top, two angled red fins
+    topCol = "#2563eb";
+    extra = '<path d="M8 15 L22 7 L25 13 L11 21 Z" fill="#dc2626"/><path d="M56 15 L42 7 L39 13 L53 21 Z" fill="#dc2626"/>';
+  } else if (kind === 2) {
+    // Ultra Ball: dark charcoal top, bold yellow H-arc
+    topCol = "#1f2937";
+    extra = '<path d="M15 4 h7 v14 h20 v-14 h7 v21 h-7 v-3 h-20 v3 h-7 z" fill="#facc15"/>';
+  } else if (kind === 3) {
+    // Master Ball: purple top, two pink bumps + white "M"
+    topCol = "#7e22ce";
+    extra = '<circle cx="17" cy="14" r="6" fill="#ec4899"/><circle cx="47" cy="14" r="6" fill="#ec4899"/><path d="M24 22 L24 12 L32 19 L40 12 L40 22" fill="none" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>';
+  } else if (kind === 4) {
+    // Premier Ball: all white with reddish middle band & reddish center ring
+    topCol = "#f8fafc";
+    botCol = "#f8fafc";
+    bandCol = "#ef4444";
+    ringStroke = "#ef4444";
+    centerDot = "#ef4444";
+  } else if (kind === 5) {
+    // Luxury Ball: matte black top & bottom, gold band + crimson inner ring
+    topCol = "#18181b";
+    botCol = "#18181b";
+    bandCol = "#f59e0b";
+    ringStroke = "#f59e0b";
+    btnFill = "#fef3c7";
+    centerDot = "#dc2626";
+    extra = '<path d="M18 11 Q32 5 46 11" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>';
+  }
+
+  return `
+    <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
+      <defs>
+        <clipPath id="${id}_clip"><circle cx="32" cy="32" r="28"/></clipPath>
+      </defs>
+      <g clip-path="url(#${id}_clip)">
+        <rect x="0" y="0" width="64" height="32" fill="${topCol}"/>
+        <rect x="0" y="32" width="64" height="32" fill="${botCol}"/>
+        ${extra}
+        <ellipse cx="22" cy="15" rx="7" ry="3.5" transform="rotate(-25 22 15)" fill="#ffffff" opacity="0.24"/>
+      </g>
+      <circle cx="32" cy="32" r="28" fill="none" stroke="#0f172a" stroke-width="3.8"/>
+      <line x1="4" y1="32" x2="60" y2="32" stroke="${bandCol}" stroke-width="5.2"/>
+      ${kind === 4 ? '<line x1="4" y1="29.4" x2="60" y2="29.4" stroke="#0f172a" stroke-width="1"/><line x1="4" y1="34.6" x2="60" y2="34.6" stroke="#0f172a" stroke-width="1"/>' : ''}
+      <circle cx="32" cy="32" r="9.5" fill="${btnFill}" stroke="${ringStroke}" stroke-width="3.8"/>
+      <circle cx="32" cy="32" r="3.8" fill="${centerDot}"/>
+    </svg>`;
+}
+
+function applyPokeballSprites(enabled) {
+  const on = Boolean(enabled);
+  localStorage.setItem("tcg_pokeball_sprites", on ? "true" : "false");
+  if ($("toggle-pokeball-sprites")) $("toggle-pokeball-sprites").checked = on;
+  if (_pokeballAnimRaf) {
+    cancelAnimationFrame(_pokeballAnimRaf);
+    _pokeballAnimRaf = null;
+  }
+  const layer = $("pokeball-bg-layer");
+  if (!layer) return;
+  layer.innerHTML = "";
+  if (!on) return;
+
+  const W = Math.max(320, window.innerWidth || 1200);
+  const H = Math.max(320, window.innerHeight || 800);
+  const count = 15;
+  const balls = [];
+
+  for (let i = 0; i < count; i++) {
+    const size = 36 + ((i * 11) % 30);
+    const r = size / 2;
+    const x = r + Math.random() * Math.max(40, W - size * 2);
+    const y = r + Math.random() * Math.max(40, H - size * 2);
+    const speed = 0.55 + Math.random() * 0.85;
+    const theta = Math.random() * Math.PI * 2;
+    const el = document.createElement("div");
+    el.className = "pokeball-sprite";
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.innerHTML = _pokeballSvgMarkup(i);
+    layer.appendChild(el);
+    balls.push({
+      el,
+      x,
+      y,
+      r,
+      mass: r * r,
+      vx: Math.cos(theta) * speed,
+      vy: Math.sin(theta) * speed,
+      angle: Math.random() * 360,
+      angVel: (Math.random() - 0.5) * 0.9,
+    });
+  }
+
+  let lastTs = performance.now();
+  const step = (ts) => {
+    const dt = Math.min(2.5, Math.max(0.4, (ts - lastTs) / 16.67));
+    lastTs = ts;
+    const vw = window.innerWidth || 1200;
+    const vh = window.innerHeight || 800;
+
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      // Subtle organic drift so paths evolve naturally over time
+      b.vx += (Math.random() - 0.5) * 0.015 * dt;
+      b.vy += (Math.random() - 0.5) * 0.015 * dt;
+      const spd = Math.hypot(b.vx, b.vy);
+      if (spd > 1.8) { b.vx = (b.vx / spd) * 1.8; b.vy = (b.vy / spd) * 1.8; }
+      else if (spd < 0.35) { b.vx *= 1.05; b.vy *= 1.05; }
+
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.angle = (b.angle + b.angVel * dt) % 360;
+
+      if (b.x - b.r < 0) { b.x = b.r; b.vx = Math.abs(b.vx); b.angVel = (Math.random() - 0.5) * 1.1; }
+      else if (b.x + b.r > vw) { b.x = vw - b.r; b.vx = -Math.abs(b.vx); b.angVel = (Math.random() - 0.5) * 1.1; }
+
+      if (b.y - b.r < 0) { b.y = b.r; b.vy = Math.abs(b.vy); b.angVel = (Math.random() - 0.5) * 1.1; }
+      else if (b.y + b.r > vh) { b.y = vh - b.r; b.vy = -Math.abs(b.vy); b.angVel = (Math.random() - 0.5) * 1.1; }
+    }
+
+    // Ball-to-ball elastic collisions
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const a = balls[i];
+        const b = balls[j];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = a.r + b.r;
+        if (dist > 0 && dist < minDist) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = minDist - dist;
+          const totalMass = a.mass + b.mass;
+          a.x -= nx * overlap * (b.mass / totalMass);
+          a.y -= ny * overlap * (b.mass / totalMass);
+          b.x += nx * overlap * (a.mass / totalMass);
+          b.y += ny * overlap * (a.mass / totalMass);
+
+          const rvx = b.vx - a.vx;
+          const rvy = b.vy - a.vy;
+          const velAlongNormal = rvx * nx + rvy * ny;
+          if (velAlongNormal < 0) {
+            const jImp = (-1.95 * velAlongNormal) / (1 / a.mass + 1 / b.mass);
+            const ix = jImp * nx;
+            const iy = jImp * ny;
+            a.vx -= ix / a.mass;
+            a.vy -= iy / a.mass;
+            b.vx += ix / b.mass;
+            b.vy += iy / b.mass;
+            a.angVel = Math.max(-1.6, Math.min(1.6, a.angVel + (Math.random() - 0.5) * 0.6));
+            b.angVel = Math.max(-1.6, Math.min(1.6, b.angVel + (Math.random() - 0.5) * 0.6));
+          }
+        }
+      }
+    }
+
+    for (const b of balls) {
+      b.el.style.transform = `translate3d(${(b.x - b.r).toFixed(1)}px, ${(b.y - b.r).toFixed(1)}px, 0) rotate(${b.angle.toFixed(1)}deg)`;
+    }
+    _pokeballAnimRaf = requestAnimationFrame(step);
+  };
+  _pokeballAnimRaf = requestAnimationFrame(step);
+}
+
 
 
 function _isoDateLocal(dt) {
@@ -478,7 +818,6 @@ function switchView(viewId, historyPayload = null, pushHistory = true, scrollMod
   if (state.currentView && state.currentView !== viewId) {
     state.scrollPositions[state.currentView] = window.scrollY || 0;
   }
-  if (viewId !== "view-auctions" && aucTimerHandle) { clearInterval(aucTimerHandle); aucTimerHandle = null; }
   state.currentView = viewId;
   if ($("thumb-hover-preview")) $("thumb-hover-preview").style.display = "none";
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
@@ -738,140 +1077,6 @@ function openStreamerShowcase(cards, title = "Card Spotlight") {
   $("showcase-modal").style.display = "flex";
 }
 
-let auctionsCache = [];
-let selectedAuctionId = null;
-let aucCountdown = 60;
-let aucTimerHandle = null;
-let linkTargetAuction = null;
-
-function renderAuctionsGrid() {
-  const grid = $("auctions-grid");
-  if (!grid) return;
-  const totalItems = auctionsCache.length;
-  const endedRows = auctionsCache.filter((a) => a.status === "Ended");
-  const totalCost = auctionsCache.reduce((s, a) => s + Number(a.cost || 0), 0);
-  const combinedBids = auctionsCache.reduce((s, a) => s + Number(a.final_price != null ? a.final_price : (a.current_bid || 0)), 0);
-  const soldTotal = endedRows.reduce((s, a) => s + Number(a.final_price != null ? a.final_price : (a.current_bid || 0)), 0);
-
-  if ($("auc-count-sub")) $("auc-count-sub").textContent = `${totalItems} listing${totalItems === 1 ? "" : "s"} tracked`;
-  if ($("auc-total-cost")) $("auc-total-cost").textContent = fmtMoney(totalCost);
-  if ($("auc-combined-bids")) $("auc-combined-bids").textContent = fmtMoney(combinedBids);
-  if ($("auc-sold-summary")) $("auc-sold-summary").textContent = `${endedRows.length} • ${fmtMoney(soldTotal)}`;
-
-  if (!auctionsCache.length) {
-    grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;padding:30px;">No auctions tracked yet. Click <strong>➕ Add Auction Link(s)</strong> to monitor eBay or Fanatics Collect listings!</div>`;
-    return;
-  }
-
-  grid.innerHTML = auctionsCache.map((a) => {
-    const val = a.final_price != null ? a.final_price : (a.current_bid || 0);
-    const isEnded = a.status === "Ended";
-    return `
-      <div class="auction-card ${a.id === selectedAuctionId ? "is-selected" : ""}" data-auc-id="${a.id}">
-        <div class="auction-card-img-col">
-          ${a.image_url ? `<img class="auction-card-img" src="${escapeHtml(a.image_url)}" alt="${escapeHtml(a.title)}" />` : `<div class="muted" style="height:190px;display:flex;align-items:center;justify-content:center;">No Image</div>`}
-        </div>
-        <div class="auction-card-info-col">
-          <div>
-            <div class="auction-card-title" title="${escapeHtml(a.title)}">${escapeHtml(a.title || a.url)}</div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px;">
-              <span class="badge ${a.platform === "Fanatics" ? "badge-CGC" : "badge-PSA"}" style="font-size:calc(10px * var(--auc-scale, 1));">${escapeHtml(a.platform)}</span>
-              <span class="muted" style="font-size:calc(11px * var(--auc-scale, 1));">${isEnded ? "ENDED" : escapeHtml(a.time_left || "Active")} • ${a.bid_count || 0} bids</span>
-            </div>
-          </div>
-          <div style="font-size:calc(11px * var(--auc-scale, 1));color:#f87171;font-weight:700;text-align:center;">COST ${fmtMoney(a.cost || 0)}</div>
-          <div class="auction-bid-box">
-            <div style="font-size:calc(9.5px * var(--auc-scale, 1));font-weight:800;color:${isEnded ? "var(--green,#10b981)" : "var(--muted)"};">${isEnded ? "FINAL BID" : "CURRENT BID"}</div>
-            <div class="auction-bid-amount">${fmtMoney(val)}</div>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
-            <button type="button" class="btn btn-secondary btn-sm" data-auc-link="${a.id}" title="Match to Vault Card & Mark Sold" style="padding:2px 7px;font-size:11px;flex:1;">🔗 Match Sold</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-auc-refresh="${a.id}" title="Refresh Now" style="padding:2px 6px;font-size:11px;">🔄</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-auc-del="${a.id}" title="Remove" style="padding:2px 6px;font-size:11px;">✕</button>
-          </div>
-        </div>
-      </div>`;
-  }).join("");
-
-  grid.querySelectorAll(".auction-card").forEach((cardEl) => {
-    cardEl.addEventListener("click", (ev) => {
-      if (ev.target.closest("button")) return;
-      const aid = Number(cardEl.dataset.aucId);
-      const auc = auctionsCache.find((x) => x.id === aid);
-      if (!auc?.url) return;
-      openExternalUrl(auc.url);
-    });
-  });
-
-  grid.querySelectorAll("[data-auc-refresh]").forEach((b) => {
-    b.addEventListener("click", async (ev) => {
-      ev.stopPropagation();
-      const res = await apiJson(`/api/auctions/${b.dataset.aucRefresh}/refresh`, { method: "POST" });
-      auctionsCache = auctionsCache.map((x) => (x.id === res.id ? res : x));
-      renderAuctionsGrid();
-    });
-  });
-
-  grid.querySelectorAll("[data-auc-del]").forEach((b) => {
-    b.addEventListener("click", async (ev) => {
-      ev.stopPropagation();
-      const aid = Number(b.dataset.aucDel);
-      await apiJson(`/api/auctions/${aid}`, { method: "DELETE" });
-      auctionsCache = auctionsCache.filter((x) => x.id !== aid);
-      if (selectedAuctionId === aid) selectedAuctionId = null;
-      renderAuctionsGrid();
-    });
-  });
-
-  grid.querySelectorAll("[data-auc-link]").forEach((b) => {
-    b.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      openLinkAuctionModal(Number(b.dataset.aucLink));
-    });
-  });
-}
-
-async function openLinkAuctionModal(auctionId) {
-  const auc = auctionsCache.find((x) => x.id === auctionId);
-  if (!auc) return;
-  linkTargetAuction = auc;
-  const price = auc.final_price != null ? auc.final_price : (auc.current_bid || 0);
-  $("link-auc-summary").textContent = `${auc.title} • Sale Price: ${fmtMoney(price)}`;
-  $("link-auc-fees").value = "0";
-  const allCards = await apiJson("/api/cards");
-  const sel = $("link-auc-card-select");
-  const renderOpts = (q = "") => {
-    const ql = q.trim().toLowerCase();
-    const list = allCards.filter((c) => !ql || `${c.card_name} ${c.cert_number} ${c.card_number} ${c.submission_title}`.toLowerCase().includes(ql));
-    sel.innerHTML = list.slice(0, 80).map((c) => `<option value="${c.id}">${escapeHtml(c.card_name)} ${c.card_number ? "#" + escapeHtml(c.card_number) : ""} (${escapeHtml(c.submission_title)} • ${escapeHtml(c.actual_grade || c.status)}${c.cert_number ? " • Cert #" + escapeHtml(c.cert_number) : ""})</option>`).join("");
-  };
-  renderOpts("");
-  $("link-auc-search").value = "";
-  $("link-auc-search").oninput = (e) => renderOpts(e.target.value);
-  $("link-auction-modal").style.display = "flex";
-}
-
-async function openAuctionsView(pushHistory = true) {
-  switchView("view-auctions", { view: "auctions", hash: "#auctions" }, pushHistory);
-  auctionsCache = await apiJson("/api/auctions");
-  renderAuctionsGrid();
-  if (!aucTimerHandle) {
-    aucTimerHandle = setInterval(async () => {
-      if (state.currentView !== "view-auctions" || !$("auc-auto-refresh-cb")?.checked) return;
-      aucCountdown -= 1;
-      if ($("auc-refresh-timer")) $("auc-refresh-timer").textContent = `(${aucCountdown}s)`;
-      if (aucCountdown <= 0) {
-        aucCountdown = 60;
-        try {
-          const r = await apiJson("/api/auctions/refresh", { method: "POST" });
-          auctionsCache = r.auctions || auctionsCache;
-          renderAuctionsGrid();
-        } catch (_) {}
-      }
-    }, 1000);
-  }
-}
-
 /* ---------------- HOME DASHBOARD ---------------- */
 async function loadHome(pushHistory = true, scrollMode = "top") {
   if (scrollMode === "preserve") state._preserveScrollY = window.scrollY || 0;
@@ -972,9 +1177,42 @@ async function loadHome(pushHistory = true, scrollMode = "top") {
   addTile.innerHTML = `
     <div class="tile-add-plus"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></div>
     <div class="tile-add-label">New Submission</div>
-    <div class="muted">PSA, CGC, Beckett, or TAG</div>
+    <div class="muted">Click or drop file / photos here</div>
   `;
   addTile.addEventListener("click", startNewSubmissionWizard);
+  addTile.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    addTile.classList.add("drag-over");
+  });
+  addTile.addEventListener("dragleave", () => addTile.classList.remove("drag-over"));
+  addTile.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    addTile.classList.remove("drag-over");
+    const files = Array.from(e.dataTransfer?.files || []);
+    if (!files.length) return;
+    startNewSubmissionWizard(true);
+    const allImgs = files.every((f) => (f.type || "").startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name || ""));
+    if (allImgs && files.length > 1) {
+      queueWizardPhotos(files);
+      showToast(`Queued ${files.length} photos — enter submission details & options, then click Import Photos!`);
+      $("wizard-photo-import-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      const f = files[0];
+      window._pendingUnifiedFile = f;
+      if ($("wiz-unified-drop-hint")) {
+        $("wiz-unified-drop-hint").textContent = `📄 Ready: ${f.name} — set details/options above, then click Import & Auto-Detect`;
+      }
+      try {
+        const detected = await detectFileImportType(f);
+        if (detected.company && !$("sub-company").value.trim()) {
+          $("sub-company").value = detected.company;
+          document.querySelectorAll(".company-option").forEach((b) => b.classList.toggle("active", b.dataset.company === detected.company));
+        }
+      } catch (_) {}
+      showToast(`Loaded ${f.name} — enter submission details & options, then click Import & Auto-Detect!`);
+      $("wizard-unified-import-box")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  });
   grid.appendChild(addTile);
 
   const borderColors = getSubBorderColors();
@@ -1112,6 +1350,10 @@ function startNewSubmissionWizard(pushHistory = true) {
   if ($("sub-ch-gamestop")) $("sub-ch-gamestop").checked = false;
   if ($("wiz-cert-doc-file")) $("wiz-cert-doc-file").value = "";
   if ($("wiz-auto-pull-certs")) $("wiz-auto-pull-certs").checked = false;
+  if ($("sub-default-language")) $("sub-default-language").value = "";
+  if ($("wiz-unified-drop-hint")) $("wiz-unified-drop-hint").textContent = "📂 Drag & drop a submission file or eBay Paid & Shipped CSV here, or click to browse";
+  if ($("btn-wiz-ebay-bookkeeping")) $("btn-wiz-ebay-bookkeeping").style.display = "none";
+  if (typeof clearWizardPhotoQueue === "function") clearWizardPhotoQueue();
   switchView("view-wizard", { view: "wizard", hash: "#wizard" }, pushHistory);
 }
 
@@ -1233,6 +1475,8 @@ async function openAllCardsView(pushHistory = true, scrollMode = "top") {
   state.allCardsGradeFilter = "ALL";
   if ($("all-cards-search")) $("all-cards-search").value = "";
   if ($("all-cards-company")) $("all-cards-company").value = "ALL";
+  state.allCardsSelectedLanguages.clear();
+  syncMultiLangDropdownUI("all-cards-lang-btn", "all-cards-lang-menu", state.allCardsSelectedLanguages);
   if ($("all-cards-sort")) $("all-cards-sort").value = "default";
   renderGradeFilterPills($("all-cards-grade-pills"), state.allCardsCache, "ALL", (g) => {
     state.allCardsGradeFilter = g;
@@ -1244,16 +1488,21 @@ async function openAllCardsView(pushHistory = true, scrollMode = "top") {
 function applyAllCardsFilterAndSort() {
   const q = ($("all-cards-search")?.value || "").trim().toLowerCase();
   const comp = $("all-cards-company")?.value || "ALL";
+  const langSet = state.allCardsSelectedLanguages || new Set();
   const sortMode = $("all-cards-sort")?.value || "default";
   const gFilter = state.allCardsGradeFilter || "ALL";
 
   let list = [...(state.allCardsCache || [])];
   if (comp !== "ALL") list = list.filter((c) => c.submission_company === comp);
+  if (langSet.size > 0) {
+    const lowerLangs = new Set(Array.from(langSet).map((l) => l.toLowerCase()));
+    list = list.filter((c) => lowerLangs.has((c.language || "").toLowerCase()));
+  }
   if (gFilter !== "ALL") list = list.filter((c) => (c.actual_grade || "").trim() === gFilter);
   if (q) {
     list = list.filter((c) => {
       const hay = [
-        c.card_name, c.set_name, c.card_number, c.card_year, c.actual_grade,
+        c.card_name, c.set_name, c.card_number, c.card_year, c.language, c.actual_grade,
         c.cert_number, c.status, c.submission_title, c.submission_company, c.curated_date, c.notes,
       ].join(" ").toLowerCase();
       const qNorm = q.replace(/^#+/, "").trim();
@@ -1381,6 +1630,8 @@ async function openSubmission(subId, pushHistory = true, scrollMode = "top") {
   state.subFilterMode = "all";
   state.subGradeFilter = "ALL";
   if ($("sub-card-search")) $("sub-card-search").value = "";
+  state.subSelectedLanguages.clear();
+  syncMultiLangDropdownUI("sub-lang-btn", "sub-lang-menu", state.subSelectedLanguages);
   renderGradeFilterPills($("sub-grade-pills"), cards, "ALL", (g) => {
     state.subGradeFilter = g;
     applySubCardFilterAndSort();
@@ -1451,6 +1702,11 @@ function applySubCardFilterAndSort() {
   let list = [...(state.currentSubCards || [])];
   const gFilter = state.subGradeFilter || "ALL";
   if (gFilter !== "ALL") list = list.filter((c) => (c.actual_grade || "").trim() === gFilter);
+  const subLangSet = state.subSelectedLanguages || new Set();
+  if (subLangSet.size > 0) {
+    const lowerSubLangs = new Set(Array.from(subLangSet).map((l) => l.toLowerCase()));
+    list = list.filter((c) => lowerSubLangs.has((c.language || "").toLowerCase()));
+  }
   const f = state.subFilterMode || "all";
   if (f === "complete") list = list.filter((c) => c.status !== "In Grading" && c.status !== "Not Submitted");
   else if (f === "not_submitted") list = list.filter((c) => c.status === "Not Submitted");
@@ -1465,7 +1721,7 @@ function applySubCardFilterAndSort() {
   if (q) {
     list = list.filter((c) => {
       const hay = [
-        c.card_name, c.set_name, c.card_number, c.card_year,
+        c.card_name, c.set_name, c.card_number, c.card_year, c.language,
         c.actual_grade, c.cert_number, c.status, c.notes, c.curated_date,
       ].join(" ").toLowerCase();
       const qNorm = q.replace(/^#+/, "").trim();
@@ -1559,6 +1815,7 @@ function renderSubmissionCards(cardsToRender) {
       : "";
     tile.innerHTML = `
       ${cbHtml}
+      <button type="button" class="card-tile-delete-btn" data-del-card-id="${c.id}" title="Delete card">🗑️</button>
       ${thumbHtml}
       <div class="card-row-info">
         <div class="card-row-title">${escapeHtml(c.card_name)}</div>
@@ -1569,21 +1826,49 @@ function renderSubmissionCards(cardsToRender) {
           ${c.cert_number ? `<span class="pill" style="border-color:var(--primary);color:var(--primary);font-weight:700;">Cert #${escapeHtml(c.cert_number)}</span>` : ""}
           ${c.curated_date ? `<span class="pill">Curated: ${escapeHtml(c.curated_date)}</span>` : ""}
         </div>
-        ${(c.status === "Sold" && c.sold_price != null) || c.market_value != null ? `
-          <div class="card-val-highlight">
-            <div style="font-size:9.5px;font-weight:800;color:var(--muted);">${c.status === "Sold" ? "SOLD PRICE" : "MARKET VALUE"}</div>
-            <div style="font-size:17px;font-weight:900;color:${c.status === "Sold" ? "var(--green, #10b981)" : "var(--primary)"};">${fmtMoney(c.status === "Sold" ? c.sold_price : c.market_value)}</div>
-          </div>` : ""}
+        ${(c.status === "Sold" && c.sold_price != null) || c.market_value != null || c.raw_market_value != null ? (() => {
+          const isSold = c.status === "Sold" && c.sold_price != null;
+          const isGradedVal = !isSold && c.market_value != null;
+          const dispVal = isSold ? c.sold_price : (isGradedVal ? c.market_value : c.raw_market_value);
+          const dispLabel = isSold ? "SOLD PRICE" : (isGradedVal ? "GRADED VALUE" : "RAW VALUE");
+          const dispColor = isSold ? "var(--green, #10b981)" : "var(--primary)";
+          return `<div class="card-val-highlight">
+            <div style="font-size:9.5px;font-weight:800;color:var(--muted);">${dispLabel}</div>
+            <div style="font-size:17px;font-weight:900;color:${dispColor};">${fmtMoney(dispVal)}</div>
+          </div>`;
+        })() : ""}
         <div class="card-row-meta muted">
           <span>Cost: ${fmtMoney(c.total_cost)}</span>
-          ${c.market_value != null && c.status !== "Sold" ? `<span style="color:var(--primary);font-weight:700;">Value: ${fmtMoney(c.market_value)}</span>` : ""}
-          ${c.est_profit != null && c.status !== "Sold" ? `<span class="${c.est_profit >= 0 ? "profit-pos" : "profit-neg"}" style="font-weight:700;">Est. Profit: ${fmtMoney(c.est_profit)}${c.total_cost > 0 ? ` (${c.est_profit >= 0 ? "+" : ""}${((c.est_profit / c.total_cost) * 100).toFixed(1)}% ROI)` : ""}</span>` : ""}
+          ${c.market_value != null && c.status !== "Sold" ? `<span style="color:var(--primary);font-weight:700;">Graded: ${fmtMoney(c.market_value)}</span>` : ""}
+          ${c.raw_market_value != null && c.status !== "Sold" ? `<span style="color:var(--primary);font-weight:600;">Raw: ${fmtMoney(c.raw_market_value)}</span>` : ""}
+          ${(() => {
+            if (c.status === "Sold") return "";
+            const refVal = c.market_value != null ? c.market_value : c.raw_market_value;
+            if (refVal == null) return "";
+            const estP = c.est_profit != null ? c.est_profit : (refVal - Number(c.total_cost || 0));
+            return `<span class="${estP >= 0 ? "profit-pos" : "profit-neg"}" style="font-weight:700;">Est. Profit: ${fmtMoney(estP)}${c.total_cost > 0 ? ` (${estP >= 0 ? "+" : ""}${((estP / c.total_cost) * 100).toFixed(1)}% ROI)` : ""}</span>`;
+          })()}
           ${predParts.length ? `<span>Pred: ${predParts.join(" ")}</span>` : ""}
           ${c.profit != null ? `<span class="${c.profit >= 0 ? "profit-pos" : "profit-neg"}">Profit: ${fmtMoney(c.profit)}${(c.total_cost + (c.selling_fees || 0)) > 0 ? ` (${c.profit >= 0 ? "+" : ""}${((c.profit / (c.total_cost + (c.selling_fees || 0))) * 100).toFixed(1)}% ROI)` : ""}${c.market_value != null && c.sold_price != null ? ` • vs Mkt: ${c.sold_price - c.market_value >= 0 ? "+" : ""}${fmtMoney(c.sold_price - c.market_value)}` : ""}</span>` : ""}
         </div>
 
       </div>
     `;
+    const tileDelBtn = tile.querySelector(".card-tile-delete-btn");
+    if (tileDelBtn) {
+      tileDelBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        if (!confirm(`Delete "${c.card_name || "this card"}" from this submission?`)) return;
+        try {
+          await apiJson(`/api/cards/${c.id}`, { method: "DELETE" });
+          showToast("Card deleted.");
+          openSubmission(state.currentSubId, false, "preserve");
+          loadHome(false);
+        } catch (err) {
+          showToast(err.message || "Could not delete card.");
+        }
+      });
+    }
     const pullBtn = tile.querySelector(".btn-inline-pull-val");
     if (pullBtn) {
       pullBtn.addEventListener("click", (ev) => {
@@ -1685,6 +1970,66 @@ function renderPhotoSlot(imgId, emptyId, path) {
   }
 }
 
+function normalizeCuratedDateStr(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+  if (iso) {
+    return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  }
+  const mdy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})$/);
+  if (mdy) {
+    const yr = mdy[3].length === 2 ? `20${mdy[3]}` : mdy[3];
+    return `${yr}-${mdy[1].padStart(2, "0")}-${mdy[2].padStart(2, "0")}`;
+  }
+  const compact = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (compact) {
+    return `${compact[1]}-${compact[2]}-${compact[3]}`;
+  }
+  const parsed = new Date(s);
+  if (!Number.isNaN(parsed.getTime())) {
+    const y = parsed.getFullYear();
+    const m = String(parsed.getMonth() + 1).padStart(2, "0");
+    const d = String(parsed.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return s;
+}
+
+function setActualSubgradesUI(raw) {
+  const s = String(raw || "").trim();
+  if ($("edit-actual-subgrades")) $("edit-actual-subgrades").value = s;
+  const pick = (pat) => {
+    const m = s.match(pat);
+    return m ? m[1] : "";
+  };
+  if ($("edit-actual-corners")) $("edit-actual-corners").value = pick(/(?:\bC|Corners)\s*[:=]\s*(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)\b/i);
+  if ($("edit-actual-edges")) $("edit-actual-edges").value = pick(/(?:\bE|Edges)\s*[:=]\s*(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)\b/i);
+  if ($("edit-actual-centering")) $("edit-actual-centering").value = pick(/(?:\bCt|Centering|Center)\s*[:=]\s*(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)\b/i);
+  if ($("edit-actual-surface")) $("edit-actual-surface").value = pick(/(?:\bS|Surface)\s*[:=]\s*(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)\b/i);
+}
+
+function syncActualSubgradesHidden() {
+  const parts = [];
+  const c = ($("edit-actual-corners")?.value || "").trim();
+  const e = ($("edit-actual-edges")?.value || "").trim();
+  const ct = ($("edit-actual-centering")?.value || "").trim();
+  const s = ($("edit-actual-surface")?.value || "").trim();
+  if (c) parts.push(`C:${c}`);
+  if (e) parts.push(`E:${e}`);
+  if (ct) parts.push(`Ct:${ct}`);
+  if (s) parts.push(`S:${s}`);
+  if ($("edit-actual-subgrades")) $("edit-actual-subgrades").value = parts.join(" ");
+}
+
+function setCardStatusValue(val) {
+  const v = val || "In Grading";
+  if ($("edit-status")) $("edit-status").value = v;
+  document.querySelectorAll("#card-status-pills .status-pill-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.status === v);
+  });
+}
+
 function updateComputedCardMetrics() {
   const acq = Number($("edit-acq-cost").value || 0);
   const grd = Number($("edit-grade-cost").value || 0);
@@ -1692,37 +2037,73 @@ function updateComputedCardMetrics() {
   const fees = Number($("edit-selling-fees").value || 0);
   const soldRaw = $("edit-sold-price").value;
   const initRaw = $("edit-initial-graded-value").value;
+  const rawValInput = $("edit-raw-market-value")?.value ?? "";
   const totalCost = acq + grd + shp;
-  $("edit-total-cost-display").textContent = fmtMoney(totalCost);
+  $("edit-total-cost-display").textContent = `Total Cost: ${fmtMoney(totalCost)}`;
 
   const mktRaw = $("edit-market-value").value;
+  const heroValEl = $("card-hero-value-display");
+  const heroKickerEl = $("card-hero-value-kicker");
+  const hasGrade = Boolean(($("edit-actual-grade")?.value || "").trim());
+  if (heroKickerEl) {
+    heroKickerEl.textContent = hasGrade ? "CURRENT GRADED VALUE" : "CURRENT UNGRADED / EST. VALUE";
+  }
+  const hasRawVal = rawValInput !== "" && !Number.isNaN(Number(rawValInput));
+  if (heroValEl) {
+    const activeVal = (mktRaw !== "" && !Number.isNaN(Number(mktRaw)))
+      ? Number(mktRaw)
+      : (hasRawVal
+        ? Number(rawValInput)
+        : (initRaw !== "" && !Number.isNaN(Number(initRaw)) ? Number(initRaw) : null));
+    heroValEl.textContent = activeVal !== null ? fmtMoney(activeVal) : "—";
+  }
+
+  const rawLineEl = $("card-hero-raw-line");
+  const rawDispEl = $("card-hero-raw-display");
+  if (rawLineEl && rawDispEl) {
+    if (hasRawVal) {
+      rawDispEl.textContent = fmtMoney(Number(rawValInput));
+      rawLineEl.style.display = "block";
+    } else {
+      rawLineEl.style.display = "none";
+    }
+  }
+
   const unrealEl = $("edit-unrealized-display");
   const hasMkt = mktRaw !== "" && !Number.isNaN(Number(mktRaw));
   const hasInit = initRaw !== "" && !Number.isNaN(Number(initRaw));
-  if (hasMkt || hasInit) {
-    const refVal = hasMkt ? Number(mktRaw) : Number(initRaw);
+  if (hasMkt || hasRawVal || hasInit) {
+    const refVal = hasMkt ? Number(mktRaw) : (hasRawVal ? Number(rawValInput) : Number(initRaw));
     const gain = refVal - totalCost;
     const roiStr = totalCost > 0 ? ` • ${gain >= 0 ? "+" : ""}${((gain / totalCost) * 100).toFixed(1)}% ROI` : "";
-    const basis = hasMkt ? "vs. Market Value" : "vs. Time of Grading";
-    unrealEl.textContent = `${fmtMoney(gain)} (${basis}${roiStr})`;
-    unrealEl.className = `computed-box ${gain >= 0 ? "profit-pos" : "profit-neg"}`;
+    unrealEl.textContent = `${fmtMoney(gain)}${roiStr}`;
+    unrealEl.className = `computed-box compact-computed ${gain >= 0 ? "profit-pos" : "profit-neg"}`;
   } else {
-    unrealEl.textContent = "— (Pull Market Value or enter Value at Time of Grading)";
-    unrealEl.className = "computed-box";
+    unrealEl.textContent = "—";
+    unrealEl.className = "computed-box compact-computed";
   }
 
   const profitEl = $("edit-profit-display");
+  const heroNetEl = $("card-hero-net-profit-display");
   if (soldRaw !== "" && !Number.isNaN(Number(soldRaw))) {
     const soldNum = Number(soldRaw);
     const profit = soldNum - totalCost - fees;
     const costWithFees = totalCost + fees;
-    const roiStr = costWithFees > 0 ? ` (${profit >= 0 ? "+" : ""}${((profit / costWithFees) * 100).toFixed(1)}% ROI)` : "";
-    const vsMkt = hasMkt ? ` • vs Market: ${soldNum - Number(mktRaw) >= 0 ? "+" : ""}${fmtMoney(soldNum - Number(mktRaw))}` : "";
-    profitEl.textContent = `${fmtMoney(profit)}${roiStr}${vsMkt}`;
-    profitEl.className = `computed-box ${profit >= 0 ? "profit-pos" : "profit-neg"}`;
+    const roiStr = costWithFees > 0 ? `${profit >= 0 ? "+" : ""}${((profit / costWithFees) * 100).toFixed(1)}% ROI` : "";
+    const vsMkt = hasMkt ? `${roiStr ? " • " : ""}vs Mkt: ${soldNum - Number(mktRaw) >= 0 ? "+" : ""}${fmtMoney(soldNum - Number(mktRaw))}` : "";
+    if (heroNetEl) {
+      heroNetEl.textContent = fmtMoney(profit);
+      heroNetEl.style.color = profit >= 0 ? "var(--accent-2, #10b981)" : "#ef4444";
+    }
+    profitEl.textContent = `${roiStr}${vsMkt}` || "Sold";
+    profitEl.className = `computed-box compact-computed ${profit >= 0 ? "profit-pos" : "profit-neg"}`;
   } else {
-    profitEl.textContent = "— (Unsold)";
-    profitEl.className = "computed-box";
+    if (heroNetEl) {
+      heroNetEl.textContent = "—";
+      heroNetEl.style.color = "";
+    }
+    profitEl.textContent = "Unsold";
+    profitEl.className = "computed-box compact-computed";
   }
 }
 
@@ -1732,7 +2113,7 @@ function autoPromoteStatusIfGraded() {
     const hasCert = $("edit-cert-number").value.trim().length > 0;
     const hasGrade = $("edit-actual-grade").value.trim().length > 0;
     if (hasLink || hasCert || hasGrade) {
-      $("edit-status").value = "Unsold";
+      setCardStatusValue("Unsold");
     }
   }
 }
@@ -1884,6 +2265,50 @@ async function autoExtractFromGradedLink(url, isWizard = false) {
   }
 }
 
+const CARD_SIDE_LABELS = {
+  cert_front: "Cert Front",
+  cert_back: "Cert Back",
+  raw_front: "Raw Front",
+  raw_back: "Raw Back",
+};
+
+function selectMainCardPhoto(side) {
+  const c = state.currentCardData;
+  if (!side) side = "cert_front";
+  state.selectedCardPhotoSide = side;
+
+  document.querySelectorAll(".card-thumb-strip .photo-slot").forEach((el) => {
+    el.classList.toggle("active-thumb", el.dataset.side === side);
+  });
+
+  const labelEl = $("card-main-stage-label");
+  if (labelEl) labelEl.textContent = CARD_SIDE_LABELS[side] || "Card Photo";
+
+  const path = c ? getCardImageBySide(c, side) : "";
+  const img = $("card-main-stage-img");
+  const empty = $("card-main-stage-empty");
+  if (img && empty) {
+    if (path) {
+      img.src = resolveImgSrc(path);
+      img.style.display = "block";
+      empty.style.display = "none";
+    } else {
+      img.src = "";
+      img.style.display = "none";
+      empty.style.display = "block";
+    }
+  }
+
+  const acts = $("card-main-stage-actions");
+  if (acts) {
+    const isLocal = Boolean(path && !path.startsWith("http://") && !path.startsWith("https://"));
+    acts.classList.toggle("visible", Boolean(path));
+    if ($("btn-main-open-file")) $("btn-main-open-file").style.display = isLocal ? "inline-flex" : "none";
+    if ($("btn-main-open-folder")) $("btn-main-open-folder").style.display = isLocal ? "inline-flex" : "none";
+    if ($("btn-main-lightbox")) $("btn-main-lightbox").style.display = path ? "inline-flex" : "none";
+  }
+}
+
 function renderAllCardPhotos(c) {
   renderPhotoSlot("img-raw-front", "empty-raw-front", c.raw_front_image);
   renderPhotoSlot("img-raw-back", "empty-raw-back", c.raw_back_image);
@@ -1907,6 +2332,17 @@ function renderAllCardPhotos(c) {
   if (swapBtn) {
     swapBtn.style.display = (c.raw_front_image || c.raw_back_image) ? "inline-flex" : "none";
   }
+
+  // Pick best default side if current selection has no image
+  let side = state.selectedCardPhotoSide;
+  if (!side || !getCardImageBySide(c, side)) {
+    side = c.cert_front_image ? "cert_front"
+      : c.raw_front_image ? "raw_front"
+      : c.cert_back_image ? "cert_back"
+      : c.raw_back_image ? "raw_back"
+      : "cert_front";
+  }
+  selectMainCardPhoto(side);
 }
 
 async function openLocalPath(relPath, mode = "folder") {
@@ -2020,6 +2456,7 @@ function captureCardFormSnapshot() {
   state.lastCardSnapshot = {
     card_name: $("edit-card-name").value,
     card_year: $("edit-card-year").value,
+    language: $("edit-card-language")?.value || "",
     set_name: $("edit-set-name").value,
     card_number: $("edit-card-number").value,
     actual_grade: $("edit-actual-grade").value,
@@ -2054,8 +2491,10 @@ async function pullCertScansForCurrentCard(certNum, silent = false) {
       if (res.card.set_name) $("edit-set-name").value = res.card.set_name;
       if (res.card.card_number) $("edit-card-number").value = res.card.card_number;
       if (res.card.actual_grade) $("edit-actual-grade").value = res.card.actual_grade;
+      if (res.card.actual_subgrades) setActualSubgradesUI(res.card.actual_subgrades);
       if (res.card.market_value != null) setCostInputValue($("edit-market-value"), res.card.market_value);
-      $("edit-status").value = res.card.status;
+      if (res.card.raw_market_value != null && $("edit-raw-market-value")) setCostInputValue($("edit-raw-market-value"), res.card.raw_market_value);
+      setCardStatusValue(res.card.status);
       updateComputedCardMetrics();
     }
     if (res.lookup_url) {
@@ -2079,11 +2518,9 @@ async function openCardDetail(cardId, pushHistory = true) {
   switchView("view-card", { view: "card", cardId, subId: c.submission_id, hash: `#card/${cardId}` }, pushHistory);
 
   $("card-detail-heading").textContent = `${c.card_name} (${c.submission_company} • ${c.submission_title})`;
-
-  renderPhotoSlot("img-raw-front", "empty-raw-front", c.raw_front_image);
-  renderPhotoSlot("img-raw-back", "empty-raw-back", c.raw_back_image);
-  renderPhotoSlot("img-cert-front", "empty-cert-front", c.cert_front_image);
-  renderPhotoSlot("img-cert-back", "empty-cert-back", c.cert_back_image);
+  if ($("card-detail-sub-pill")) $("card-detail-sub-pill").textContent = `${c.submission_company} • ${c.submission_title}`;
+  state.selectedCardPhotoSide = null;
+  renderAllCardPhotos(c);
 
   $("edit-cert-number").value = c.cert_number || "";
   const certLink = $("link-official-cert");
@@ -2103,7 +2540,7 @@ async function openCardDetail(cardId, pushHistory = true) {
     }
   }
   $("cert-fetch-status").textContent = "";
-  if ($("market-fetch-status")) $("market-fetch-status").textContent = "";
+  if ($("market-fetch-status")) $("market-fetch-status").textContent = c.market_value_source ? `Source: ${c.market_value_source}` : "";
   populateMoveSubmissionDropdown(c.submission_id);
   state.lastCardSnapshot = null;
   $("btn-undo-autofill").style.display = "none";
@@ -2111,8 +2548,9 @@ async function openCardDetail(cardId, pushHistory = true) {
   $("edit-card-name").value = c.card_name || "";
   $("edit-set-name").value = c.set_name || "";
   $("edit-card-year").value = c.card_year || "";
+  if ($("edit-card-language")) $("edit-card-language").value = c.language || "";
   $("edit-card-number").value = c.card_number || "";
-  $("edit-status").value = c.status || "In Grading";
+  setCardStatusValue(c.status || "In Grading");
   setCostInputValue($("edit-acq-cost"), c.acquisition_cost);
   setCostInputValue($("edit-grade-cost"), c.grading_cost);
   setCostInputValue($("edit-ship-cost"), c.shipping_cost);
@@ -2122,7 +2560,7 @@ async function openCardDetail(cardId, pushHistory = true) {
   $("edit-pred-centering").value = c.pred_centering ?? "";
   $("edit-pred-surface").value = c.pred_surface ?? "";
   $("edit-actual-grade").value = c.actual_grade || "";
-  $("edit-actual-subgrades").value = c.actual_subgrades || "";
+  setActualSubgradesUI(c.actual_subgrades || "");
   if ($("edit-curated-date")) $("edit-curated-date").value = c.curated_date || "";
   if ($("edit-pc-url")) $("edit-pc-url").value = c.pricecharting_url || "";
   if ($("link-pc-url")) {
@@ -2137,6 +2575,7 @@ async function openCardDetail(cardId, pushHistory = true) {
   }
   setCostInputValue($("edit-initial-graded-value"), c.initial_graded_value);
   setCostInputValue($("edit-market-value"), c.market_value);
+  if ($("edit-raw-market-value")) setCostInputValue($("edit-raw-market-value"), c.raw_market_value);
   $("edit-fanatics-url").value = c.fanatics_url || "";
   setCostInputValue($("edit-sold-price"), c.sold_price);
   setCostInputValue($("edit-selling-fees"), c.selling_fees);
@@ -2719,6 +3158,8 @@ function applyViewPrefs() {
 
 document.addEventListener("DOMContentLoaded", () => {
   applyTheme(getTheme());
+applyPokeballSprites(localStorage.getItem("tcg_pokeball_sprites") === "true");
+applyCardOpacity(localStorage.getItem("tcg_card_opacity") || "100");
   loadBrandSettings();
 
   // Click outside any modal backdrop to close
@@ -2929,6 +3370,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-all-cards-back").addEventListener("click", () => loadHome(true, "restore"));
   $("all-cards-search").addEventListener("input", applyAllCardsFilterAndSort);
   $("all-cards-company").addEventListener("change", applyAllCardsFilterAndSort);
+  initMultiLangFilter("all-cards-lang-dropdown", "all-cards-lang-btn", "all-cards-lang-menu", state.allCardsSelectedLanguages, applyAllCardsFilterAndSort);
   $("all-cards-sort").addEventListener("change", applyAllCardsFilterAndSort);
 
   $("sort-select").addEventListener("change", loadHome);
@@ -3236,22 +3678,26 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   $("btn-bulk-pull-value")?.addEventListener("click", async () => {
-    let ids = [...state.selectedCardIds];
+    const ids = [...state.selectedCardIds];
     if (!ids.length) return showToast("Select at least one card first.");
-    if (ids.length > 4) { showToast("Share Graphic supports up to 4 cards — using the first 4 selected."); ids = ids.slice(0, 4); }
     const btn = $("btn-bulk-pull-value");
     if (btn) btn.disabled = true;
-    let ok = 0;
+    const previews = [];
     try {
       for (let i = 0; i < ids.length; i++) {
-        if (btn) btn.textContent = `💲 ${i + 1}/${ids.length}...`;
+        if (btn) btn.textContent = `🔍 ${i + 1}/${ids.length}...`;
+        const cardObj = (state.currentSubCards || []).find((c) => c.id === ids[i]) || { id: ids[i], card_name: `Card #${ids[i]}` };
         try {
-          const res = await apiJson(`/api/cards/${ids[i]}/pull-value`, { method: "POST" });
-          if (res?.success) ok++;
-        } catch (_) {}
+          const res = await apiJson(`/api/cards/${ids[i]}/fetch-value?preview=true`, { method: "POST" });
+          previews.push({ card: cardObj, preview: res });
+        } catch (err) {
+          previews.push({
+            card: cardObj,
+            preview: { success: false, card_id: ids[i], card_name: cardObj.card_name, card_set: cardObj.set_name || "", card_number: cardObj.card_number || "", card_status: cardObj.status || "", message: err.message || "Lookup failed" },
+          });
+        }
       }
-      showToast(`Pulled market values for ${ok}/${ids.length} selected cards.`);
-      openSubmission(state.currentSubId, false, "preserve");
+      openBulkVerifyValueModal(previews);
     } finally {
       if (btn) {
         btn.disabled = false;
@@ -3296,36 +3742,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-showcase-flip")?.addEventListener("click", () => { showcaseBack = !showcaseBack; renderStreamerShowcase(); });
   $("btn-showcase-mode-toggle")?.addEventListener("click", () => { showcaseGridMode = !showcaseGridMode; renderStreamerShowcase(); });
 
-  // Auctions view wiring
-  $("btn-nav-auctions")?.addEventListener("click", () => openAuctionsView(true));
-  $("btn-open-add-auctions")?.addEventListener("click", () => { $("add-auctions-urls").value = ""; $("add-auctions-modal").style.display = "flex"; });
-  $("btn-close-add-auctions")?.addEventListener("click", () => ($("add-auctions-modal").style.display = "none"));
-  $("btn-cancel-add-auctions")?.addEventListener("click", () => ($("add-auctions-modal").style.display = "none"));
-  $("btn-submit-add-auctions")?.addEventListener("click", async () => {
-    const urls = ($("add-auctions-urls").value || "").split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-    const cost = Number($("add-auctions-cost").value || 0);
-    if (!urls.length) { showToast("Paste at least one auction URL."); return; }
-    const btn = $("btn-submit-add-auctions");
-    btn.disabled = true;
-    try {
-      const r = await apiJson("/api/auctions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls, cost }) });
-      $("add-auctions-modal").style.display = "none";
-      auctionsCache = await apiJson("/api/auctions");
-      renderAuctionsGrid();
-      showToast(`Added ${r.count} auction(s)!`);
-    } catch (err) {
-      showToast(err.message);
-    } finally {
-      btn.disabled = false;
-    }
-  });
-  $("btn-refresh-all-auctions")?.addEventListener("click", async () => {
-    const r = await apiJson("/api/auctions/refresh", { method: "POST" });
-    auctionsCache = r.auctions || [];
-    aucCountdown = 60;
-    renderAuctionsGrid();
-    showToast(`Refreshed ${r.updated || 0} auction(s)!`);
-  });
   $("sub-card-size-slider")?.addEventListener("input", (e) => {
     const v = Number(e.target.value || 350);
     const listEl = $("detail-cards-list");
@@ -3333,46 +3749,6 @@ document.addEventListener("DOMContentLoaded", () => {
       listEl.style.setProperty("--sub-card-w", `${v}px`);
       listEl.style.setProperty("--sub-scale", (v / 350).toFixed(3));
     }
-  });
-  $("auc-card-size-slider")?.addEventListener("input", (e) => {
-    const v = Number(e.target.value || 320);
-    const g = $("auctions-grid");
-    if (g) {
-      g.style.setProperty("--auc-card-w", `${v}px`);
-      g.style.setProperty("--auc-scale", (v / 320).toFixed(3));
-    }
-  });
-  $("btn-clear-all-auctions")?.addEventListener("click", async () => {
-    if (!auctionsCache.length) return;
-    if (!confirm(`Clear all ${auctionsCache.length} tracked auctions?`)) return;
-    await apiJson("/api/auctions", { method: "DELETE" });
-    auctionsCache = [];
-    selectedAuctionId = null;
-
-    renderAuctionsGrid();
-    showToast("Cleared all tracked auctions.");
-  });
-  $("btn-close-auc-viewer")?.addEventListener("click", () => {
-    selectedAuctionId = null;
-
-    renderAuctionsGrid();
-  });
-  $("btn-auc-viewer-link-vault")?.addEventListener("click", () => { if (selectedAuctionId) openLinkAuctionModal(selectedAuctionId); });
-  $("btn-close-link-auction")?.addEventListener("click", () => ($("link-auction-modal").style.display = "none"));
-  $("btn-cancel-link-auction")?.addEventListener("click", () => ($("link-auction-modal").style.display = "none"));
-  $("btn-confirm-link-auction")?.addEventListener("click", async () => {
-    const cardId = Number($("link-auc-card-select").value || 0);
-    if (!cardId || !linkTargetAuction) return;
-    const fees = Number($("link-auc-fees").value || 0);
-    const r = await apiJson(`/api/auctions/${linkTargetAuction.id}/link-card`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ card_id: cardId, selling_fees: fees }),
-    });
-    $("link-auction-modal").style.display = "none";
-    auctionsCache = await apiJson("/api/auctions");
-    renderAuctionsGrid();
-    showToast(`Marked card Sold at ${fmtMoney(r.sold_price)}!`);
   });
 
 $("btn-about-versions")?.addEventListener("click", () => {
@@ -3386,6 +3762,10 @@ $("btn-about-versions")?.addEventListener("click", () => {
 
   $("btn-open-settings").addEventListener("click", () => ($("settings-modal").style.display = "flex"));
   $("btn-close-settings").addEventListener("click", () => ($("settings-modal").style.display = "none"));
+  $("toggle-pokeball-sprites")?.addEventListener("change", (e) => {
+    applyPokeballSprites(e.target.checked);
+    showToast(e.target.checked ? "Floating Pokéball sprites enabled!" : "Floating Pokéball sprites disabled.");
+  });
   document.querySelectorAll(".theme-option").forEach((btn) => {
     btn.addEventListener("click", () => {
       applyTheme(btn.dataset.themeChoice);
@@ -3594,7 +3974,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
         return;
       }
       const targets = sub.cards;
-      if (!confirm(`Pull fresh PriceCharting Market Values for all ${targets.length} card${targets.length === 1 ? "" : "s"} in this submission?\n\nWARNING: This will overwrite any existing Market Values on these cards.`)) {
+      if (!confirm(`Pull fresh Market Values (TCGplayer Raw & Graded Comps) and missing card images for all ${targets.length} card${targets.length === 1 ? "" : "s"} in this submission?`)) {
         return;
       }
       const btn = $("btn-pull-all-values");
@@ -3604,10 +3984,11 @@ $("btn-about-versions")?.addEventListener("click", () => {
         title: "Pulling Market Values",
         items: targets,
         cancelLabel: "✕ Stop Pulling",
-        workerFn: async (c) => {
+        batchSize: 8,
+        workerFn: async (c, signal) => {
           try {
-            const r = await apiJson(`/api/cards/${c.id}/fetch-value`, { method: "POST" });
-            return Boolean(r.success && r.price != null);
+            const r = await apiJson(`/api/cards/${c.id}/fetch-value`, { method: "POST", signal });
+            return Boolean(r.success && (r.price != null || r.raw_price != null));
           } catch {
             return false;
           }
@@ -3670,9 +4051,11 @@ $("btn-about-versions")?.addEventListener("click", () => {
     if ($("no-outline-grading")) $("no-outline-grading").checked = c.noInGrading;
     if ($("no-outline-notshipped")) $("no-outline-notshipped").checked = c.noNotShipped;
     syncColorDisableState();
+    applyCardOpacity(localStorage.getItem("tcg_card_opacity") || "100");
     $("sub-colors-modal").style.display = "flex";
   });
   $("btn-close-sub-colors").addEventListener("click", () => ($("sub-colors-modal").style.display = "none"));
+  $("card-opacity-slider")?.addEventListener("input", (e) => applyCardOpacity(e.target.value));
   $("btn-save-sub-colors").addEventListener("click", () => {
     saveSubBorderColors({
       completed: $("color-sub-completed").value,
@@ -3701,129 +4084,201 @@ $("btn-about-versions")?.addEventListener("click", () => {
       if ($(id)) $(id).checked = false;
     });
     syncColorDisableState();
+    applyCardOpacity(100);
     $("sub-colors-modal").style.display = "none";
-    showToast("Reset outline colors to defaults!");
+    showToast("Reset outline colors & opacity to defaults!");
     loadHome(false, "preserve");
   });
 
-  if ($("btn-wiz-create-from-certs")) {
-    let importCancelled = false;
-    let activeImportSubId = null;
+  let lastWizEbayItems = [];
+  let queuedWizardPhotos = [];
+  let queuedWizardPairs = [];
+  let queuedWizardUrls = [];
 
-    $("btn-wiz-create-from-certs").addEventListener("click", async () => {
-      const company = $("sub-company").value.trim();
-      if (!company) {
-        showMissingCompanyError();
-        showToast("Please select a Grading Company (PSA, CGC, Beckett, or TAG) at the top first!");
-        return;
-      }
-      const fileEl = $("wiz-cert-doc-file");
-      const file = fileEl?.files[0];
-      if (!file) {
-        showToast("Choose a file (CSV, TXT, PDF, Excel, Word, or Screenshot) first.");
-        return;
-      }
-      const btn = $("btn-wiz-create-from-certs");
-      btn.disabled = true;
-      btn.textContent = "Importing...";
-      importCancelled = false;
-      activeImportSubId = null;
-      try {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("title", $("sub-title").value.trim());
-        fd.append("company", company);
-        fd.append("submitted_date", $("sub-date").value);
-        fd.append("not_shipped", $("sub-not-shipped")?.checked ? "true" : "false");
-        const chChecked = Array.from(document.querySelectorAll(".wiz-channel-cb:checked")).map((cb) => cb.value);
-        fd.append("submit_channel", chChecked.join(" / "));
+  function clearWizardPhotoQueue() {
+    queuedWizardUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
+    queuedWizardUrls = [];
+    queuedWizardPhotos = [];
+    queuedWizardPairs = [];
+    if ($("wiz-photo-files")) $("wiz-photo-files").value = "";
+    if ($("wiz-photo-drop-hint")) $("wiz-photo-drop-hint").textContent = "📷 Drag & drop front/back card photos here (sequential order), or click to select multiple";
+    if ($("wiz-photo-preview-grid")) {
+      $("wiz-photo-preview-grid").innerHTML = "";
+      $("wiz-photo-preview-grid").style.display = "none";
+    }
+    if ($("btn-wiz-clear-photos")) $("btn-wiz-clear-photos").style.display = "none";
+    updateWizardPhotoSummary();
+  }
+  window.clearWizardPhotoQueue = clearWizardPhotoQueue;
 
-        const initRes = await apiJson("/api/submissions/smart-import", { method: "POST", body: fd });
-        activeImportSubId = initRes.submission_id;
-        const createdCards = (initRes.cards || []).filter((c) => c.cert_number);
-        const autoPull = Boolean($("wiz-auto-pull-certs")?.checked);
-        let pulled = 0;
-
-        if (autoPull && createdCards.length) {
-          const allZip = createdCards.every((c) => Boolean((c.psa_images_zip_url || "").trim()));
-          const bRes = await runBatchWithModal({
-            title: `Importing ${initRes.format_detected}`,
-            items: createdCards,
-            cancelLabel: "✕ Stop Import",
-            batchSize: allZip ? 12 : 1,
-            workerFn: async (item, signal) => {
-              try {
-                const cRes = await apiJson(`/api/cards/${item.id}/fetch-cert`, {
-                  method: "POST",
-                  signal,
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    cert_number: item.cert_number,
-                    background: false,
-                    win_x: Math.round(window.screenX || 0),
-                    win_y: Math.round(window.screenY || 0),
-                    win_w: Math.round(window.outerWidth || window.innerWidth || 1200),
-                    win_h: Math.round(window.outerHeight || window.innerHeight || 800),
-                  }),
-                });
-                return Boolean(cRes.success || (cRes.card && cRes.card.card_name && !cRes.card.card_name.includes("Cert #")));
-              } catch {
-                return false;
-              }
-            },
-          });
-          pulled = bRes.successCount;
-          if (bRes.cancelled) {
-            const choice = await askKeepOrDeleteOnStop({
-              title: "⏹️ Import Stopped",
-              message: `Import stopped after ${bRes.done} of ${createdCards.length} cards (${pulled} cert scans pulled). Do you want to keep the imported submission and completed data, or delete all imported data?`,
-              keepLabel: "✅ Keep Imported Data",
-              deleteLabel: "🗑️ Delete All Imported Data",
-            });
-            if (choice === "delete") {
-              importCancelled = true;
-              if (activeImportSubId) {
-                try { await apiJson(`/api/submissions/${activeImportSubId}`, { method: "DELETE" }); } catch (_) {}
-                activeImportSubId = null;
-              }
-              showToast("Import stopped and all imported data deleted.");
-              loadHome();
-            } else {
-              showToast(`Import stopped — kept ${initRes.total} cards (${pulled} scans pulled).`);
-              openSubmission(initRes.submission_id);
-              importCancelled = true; // already opened submission
-            }
-          }
-        }
-
-        if (!importCancelled) {
-          showToast(`Imported ${initRes.total} cards via ${initRes.format_detected}${autoPull ? ` (pulled ${pulled} scans)` : ""}.`);
-          openSubmission(initRes.submission_id);
-        }
-      } catch (err) {
-        if ($("import-progress-modal")) $("import-progress-modal").style.display = "none";
-        showToast(`Import failed: ${err.message}`);
-      } finally {
-        if (fileEl) fileEl.value = "";
-        btn.disabled = false;
-        btn.textContent = "⚡ Import & Create Submission";
-      }
+  function renderWizardPhotoPreview() {
+    const grid = $("wiz-photo-preview-grid");
+    const clrBtn = $("btn-wiz-clear-photos");
+    if (!grid) return;
+    if (!queuedWizardPairs.length) {
+      grid.innerHTML = "";
+      grid.style.display = "none";
+      if (clrBtn) clrBtn.style.display = "none";
+      return;
+    }
+    grid.style.display = "grid";
+    if (clrBtn) clrBtn.style.display = "inline-flex";
+    grid.innerHTML = "";
+    queuedWizardPairs.forEach((p, idx) => {
+      const card = document.createElement("div");
+      card.className = "wiz-photo-pair-card";
+      const frontUrl = queuedWizardUrls[p.front_index] || "";
+      const backUrl = p.back_index !== null && p.back_index !== undefined ? queuedWizardUrls[p.back_index] : "";
+      card.innerHTML = `
+        <div class="wiz-photo-pair-head">
+          <span>Card #${idx + 1}</span>
+          <div style="display:flex;gap:4px;">
+            ${backUrl ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-act="swap" title="Swap Front & Back">⇄</button>` : ""}
+            ${backUrl ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-act="split" title="Split into 2 Front-Only cards">✂️</button>` : ""}
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-act="remove" title="Remove card">✕</button>
+          </div>
+        </div>
+        <div class="wiz-photo-pair-thumbs">
+          <div class="wiz-photo-thumb-slot">
+            <img src="${frontUrl}" alt="Front" />
+            <span class="wiz-photo-slot-tag">FRONT</span>
+          </div>
+          <div class="wiz-photo-thumb-slot">
+            ${backUrl ? `<img src="${backUrl}" alt="Back" /><span class="wiz-photo-slot-tag">BACK</span>` : `<span>Front-Only</span>`}
+          </div>
+        </div>
+      `;
+      card.querySelector('[data-act="swap"]')?.addEventListener("click", () => {
+        const tmp = p.front_index;
+        p.front_index = p.back_index;
+        p.back_index = tmp;
+        renderWizardPhotoPreview();
+      });
+      card.querySelector('[data-act="split"]')?.addEventListener("click", () => {
+        const bIdx = p.back_index;
+        p.back_index = null;
+        queuedWizardPairs.splice(idx + 1, 0, { front_index: bIdx, back_index: null });
+        renderWizardPhotoPreview();
+        updateWizardPhotoSummary();
+      });
+      card.querySelector('[data-act="remove"]')?.addEventListener("click", () => {
+        queuedWizardPairs.splice(idx, 1);
+        renderWizardPhotoPreview();
+        updateWizardPhotoSummary();
+      });
+      grid.appendChild(card);
     });
   }
 
+  function updateWizardPhotoSummary() {
+    const sumEl = $("wiz-photo-queue-summary");
+    const btn = $("btn-wiz-import-photos");
+    if (!queuedWizardPhotos.length || !queuedWizardPairs.length) {
+      if (sumEl) sumEl.textContent = "No photos queued yet";
+      if (btn) btn.disabled = true;
+      return;
+    }
+    const pairCnt = queuedWizardPairs.filter((p) => p.back_index !== null && p.back_index !== undefined).length;
+    const frontOnlyCnt = queuedWizardPairs.length - pairCnt;
+    const parts = [];
+    if (pairCnt) parts.push(`${pairCnt} Front+Back`);
+    if (frontOnlyCnt) parts.push(`${frontOnlyCnt} Front-Only`);
+    if (sumEl) sumEl.textContent = `${queuedWizardPhotos.length} photo${queuedWizardPhotos.length === 1 ? "" : "s"} → ${queuedWizardPairs.length} card${queuedWizardPairs.length === 1 ? "" : "s"} (${parts.join(", ")})`;
+    if (btn) btn.disabled = false;
+  }
 
-  let lastWizEbayItems = [];
-  if ($("btn-wiz-ebay-import")) {
-    $("btn-wiz-ebay-import").addEventListener("click", async () => {
-      const fEl = $("wiz-ebay-csv-file");
-      const f = fEl?.files[0];
-      if (!f) { showToast("Choose an eBay Paid & Shipped CSV first."); return; }
-      const btn = $("btn-wiz-ebay-import");
-      btn.disabled = true;
-      btn.textContent = "Importing...";
+  async function reclassifyWizardPhotoQueue() {
+    if (!queuedWizardPhotos.length) {
+      queuedWizardPairs = [];
+      renderWizardPhotoPreview();
+      updateWizardPhotoSummary();
+      return;
+    }
+    const mode = $("wiz-photo-pair-mode")?.value || "pair";
+    if ($("wiz-photo-queue-summary")) $("wiz-photo-queue-summary").textContent = `Analyzing ${queuedWizardPhotos.length} photos...`;
+    try {
+      const clsFd = new FormData();
+      clsFd.append("mode", mode);
+      for (const f of queuedWizardPhotos) clsFd.append("files", f);
+      const clsRes = await apiJson("/api/classify-photo-sequence", { method: "POST", body: clsFd });
+      queuedWizardPairs = clsRes.pairs || [];
+    } catch (_) {
+      queuedWizardPairs = [];
+      if (mode === "front_only") {
+        queuedWizardPhotos.forEach((_, i) => queuedWizardPairs.push({ front_index: i, back_index: null }));
+      } else {
+        for (let i = 0; i < queuedWizardPhotos.length; i += 2) {
+          queuedWizardPairs.push({ front_index: i, back_index: i + 1 < queuedWizardPhotos.length ? i + 1 : null });
+        }
+      }
+    }
+    renderWizardPhotoPreview();
+    updateWizardPhotoSummary();
+  }
+
+  async function queueWizardPhotos(fileList, append = true) {
+    const imgs = Array.from(fileList || []).filter((f) => (f.type || "").startsWith("image/") || /\.(png|jpe?g|webp|gif)$/i.test(f.name || ""));
+    if (!imgs.length) return;
+    if (!append) clearWizardPhotoQueue();
+    for (const f of imgs) {
+      queuedWizardPhotos.push(f);
+      queuedWizardUrls.push(URL.createObjectURL(f));
+    }
+    if ($("wiz-photo-drop-hint")) {
+      $("wiz-photo-drop-hint").textContent = `✅ ${queuedWizardPhotos.length} photo${queuedWizardPhotos.length === 1 ? "" : "s"} queued — drop or Ctrl+click more, or review cards below`;
+    }
+    await reclassifyWizardPhotoQueue();
+  }
+  window.queueWizardPhotos = queueWizardPhotos;
+
+  async function detectFileImportType(file) {
+    const name = (file?.name || "").toLowerCase();
+    if (name.endsWith(".csv") || name.endsWith(".tsv") || name.endsWith(".txt")) {
+      try {
+        const head = await file.slice(0, 4096).text();
+        if (head.includes("Order Number") && head.includes("Item Title") && head.includes("Sold For")) {
+          return { kind: "ebay", company: "" };
+        }
+        if (head.toLowerCase().includes("card name") && head.toLowerCase().includes("collector number")) {
+          const compMatch = head.match(/\b(CGC|PSA|Beckett|BGS|TAG)\b/i);
+          let comp = compMatch ? compMatch[1].toUpperCase() : "";
+          if (comp === "BGS") comp = "Beckett";
+          return { kind: "submission", company: comp };
+        }
+        if (head.toLowerCase().includes("psa copy") || head.toLowerCase().includes("psa submission") || head.includes("CertNumber")) {
+          return { kind: "submission", company: "PSA" };
+        }
+      } catch (_) {}
+    }
+    if (name.endsWith(".pdf")) {
+      try {
+        const buf = await file.slice(0, 16384).text();
+        if (buf.toLowerCase().includes("psa") || name.includes("psa")) return { kind: "submission", company: "PSA" };
+        if (buf.toLowerCase().includes("beckett") || name.includes("beckett") || name.includes("bgs")) return { kind: "submission", company: "Beckett" };
+      } catch (_) {}
+    }
+    if (name.includes("psa")) return { kind: "submission", company: "PSA" };
+    if (name.includes("beckett") || name.includes("bgs")) return { kind: "submission", company: "Beckett" };
+    if (name.includes("cgc")) return { kind: "submission", company: "CGC" };
+    if (name.includes("tag")) return { kind: "submission", company: "TAG" };
+    return { kind: "submission", company: "" };
+  }
+
+  async function runUnifiedWizardFileImport(fileOverride = null) {
+    const fileEl = $("wiz-cert-doc-file");
+    const file = fileOverride || fileEl?.files[0];
+    if (!file) {
+      showToast("Drop or choose a file (PDF, CSV, TXT, Excel, Word, or Screenshot) first.");
+      return;
+    }
+    if ($("wiz-unified-drop-hint")) $("wiz-unified-drop-hint").textContent = `📄 Selected: ${file.name}`;
+    const detected = await detectFileImportType(file);
+    if (detected.kind === "ebay") {
+      const btn = $("btn-wiz-create-from-certs");
+      if (btn) { btn.disabled = true; btn.textContent = "Importing eBay Sales..."; }
       try {
         const fd = new FormData();
-        fd.append("file", f);
+        fd.append("file", file);
         fd.append("match_cards", "true");
         const res = await apiJson("/api/ebay/import-sales", { method: "POST", body: fd });
         lastWizEbayItems = res.items || [];
@@ -3835,15 +4290,257 @@ $("btn-about-versions")?.addEventListener("click", () => {
       } catch (err) {
         showToast(`eBay import failed: ${err.message}`);
       } finally {
-        if (fEl) fEl.value = "";
-        btn.disabled = false;
-        btn.textContent = "🧾 Import eBay Sales";
+        if (fileEl) fileEl.value = "";
+        if (btn) { btn.disabled = false; btn.textContent = "⚡ Import & Auto-Detect"; }
       }
-    });
-    if ($("btn-wiz-ebay-bookkeeping")) {
-      $("btn-wiz-ebay-bookkeeping").addEventListener("click", () => downloadCleanEbayBookkeepingCsv(lastWizEbayItems));
+      return;
+    }
+
+    let company = $("sub-company").value.trim();
+    if (!company && detected.company) {
+      company = detected.company;
+      $("sub-company").value = company;
+      document.querySelectorAll(".company-option").forEach((b) => b.classList.toggle("active", b.dataset.company === company));
+    }
+    if (!company) {
+      window._pendingUnifiedFile = file;
+      showMissingCompanyError();
+      showToast("Select a Grading Company (PSA, CGC, Beckett, or TAG) at the top, then click Import!");
+      return;
+    }
+    window._pendingUnifiedFile = null;
+
+    const btn = $("btn-wiz-create-from-certs");
+    if (btn) { btn.disabled = true; btn.textContent = "Importing..."; }
+    let importCancelled = false;
+    let activeImportSubId = null;
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("title", $("sub-title").value.trim());
+      fd.append("company", company);
+      fd.append("submitted_date", $("sub-date").value);
+      fd.append("not_shipped", $("sub-not-shipped")?.checked ? "true" : "false");
+      const chChecked = Array.from(document.querySelectorAll(".wiz-channel-cb:checked")).map((cb) => cb.value);
+      fd.append("submit_channel", chChecked.join(" / "));
+      fd.append("language", $("sub-default-language")?.value || "");
+
+      const initRes = await apiJson("/api/submissions/smart-import", { method: "POST", body: fd });
+      activeImportSubId = initRes.submission_id;
+      const createdCards = (initRes.cards || []).filter((c) => c.cert_number);
+      const autoPull = Boolean($("wiz-auto-pull-certs")?.checked);
+      let pulled = 0;
+
+      if (autoPull && createdCards.length) {
+        const allZip = createdCards.every((c) => Boolean((c.psa_images_zip_url || "").trim()));
+        const bRes = await runBatchWithModal({
+          title: `Importing ${initRes.format_detected}`,
+          items: createdCards,
+          cancelLabel: "✕ Stop Import",
+          batchSize: allZip ? 12 : 1,
+          workerFn: async (item, signal) => {
+            try {
+              const cRes = await apiJson(`/api/cards/${item.id}/fetch-cert`, {
+                method: "POST",
+                signal,
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  cert_number: item.cert_number,
+                  background: false,
+                  win_x: Math.round(window.screenX || 0),
+                  win_y: Math.round(window.screenY || 0),
+                  win_w: Math.round(window.outerWidth || window.innerWidth || 1200),
+                  win_h: Math.round(window.outerHeight || window.innerHeight || 800),
+                }),
+              });
+              return Boolean(cRes.success || (cRes.card && cRes.card.card_name && !cRes.card.card_name.includes("Cert #")));
+            } catch {
+              return false;
+            }
+          },
+        });
+        pulled = bRes.successCount;
+        if (bRes.cancelled) {
+          const choice = await askKeepOrDeleteOnStop({
+            title: "⏹️ Import Stopped",
+            message: `Import stopped after ${bRes.done} of ${createdCards.length} cards (${pulled} cert scans pulled). Do you want to keep the imported submission and completed data, or delete all imported data?`,
+            keepLabel: "✅ Keep Imported Data",
+            deleteLabel: "🗑️ Delete All Imported Data",
+          });
+          if (choice === "delete") {
+            importCancelled = true;
+            if (activeImportSubId) {
+              try { await apiJson(`/api/submissions/${activeImportSubId}`, { method: "DELETE" }); } catch (_) {}
+              activeImportSubId = null;
+            }
+            showToast("Import stopped and all imported data deleted.");
+            loadHome();
+          } else {
+            showToast(`Import stopped — kept ${initRes.total} cards (${pulled} scans pulled).`);
+            openSubmission(initRes.submission_id);
+            importCancelled = true;
+          }
+        }
+      }
+
+      if (!importCancelled) {
+        showToast(`Imported ${initRes.total} cards via ${initRes.format_detected}${autoPull ? ` (pulled ${pulled} scans)` : ""}.`);
+        openSubmission(initRes.submission_id);
+      }
+    } catch (err) {
+      if ($("import-progress-modal")) $("import-progress-modal").style.display = "none";
+      showToast(`Import failed: ${err.message}`);
+    } finally {
+      if (fileEl) fileEl.value = "";
+      if (btn) { btn.disabled = false; btn.textContent = "⚡ Import & Auto-Detect"; }
     }
   }
+  window.runUnifiedWizardFileImport = runUnifiedWizardFileImport;
+
+  if ($("btn-wiz-create-from-certs")) {
+    $("btn-wiz-create-from-certs").addEventListener("click", () => {
+      runUnifiedWizardFileImport(window._pendingUnifiedFile || null);
+    });
+  }
+  if ($("wiz-cert-doc-file")) {
+    $("wiz-cert-doc-file").addEventListener("change", () => {
+      const f = $("wiz-cert-doc-file").files[0];
+      if (f) {
+        window._pendingUnifiedFile = f;
+        if ($("wiz-unified-drop-hint")) $("wiz-unified-drop-hint").textContent = `📄 Selected: ${f.name}`;
+      }
+    });
+  }
+  if ($("wiz-unified-dropzone")) {
+    const dz = $("wiz-unified-dropzone");
+    dz.addEventListener("drop", async (e) => {
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) {
+        const f = files[0];
+        window._pendingUnifiedFile = f;
+        if ($("wiz-unified-drop-hint")) {
+          $("wiz-unified-drop-hint").textContent = `📄 Ready: ${f.name} — enter details/options above, then click Import & Auto-Detect`;
+        }
+        try {
+          const detected = await detectFileImportType(f);
+          if (detected.company && !$("sub-company").value.trim()) {
+            $("sub-company").value = detected.company;
+            document.querySelectorAll(".company-option").forEach((b) => b.classList.toggle("active", b.dataset.company === detected.company));
+          }
+        } catch (_) {}
+        showToast(`Staged ${f.name} — fill in details & options, then click Import & Auto-Detect!`);
+      }
+    });
+  }
+  if ($("btn-wiz-ebay-bookkeeping")) {
+    $("btn-wiz-ebay-bookkeeping").addEventListener("click", () => downloadCleanEbayBookkeepingCsv(lastWizEbayItems));
+  }
+
+  if ($("wiz-photo-files")) {
+    $("wiz-photo-files").addEventListener("change", () => {
+      queueWizardPhotos($("wiz-photo-files").files, true);
+      $("wiz-photo-files").value = "";
+    });
+  }
+  if ($("wiz-photo-dropzone")) {
+    $("wiz-photo-dropzone").addEventListener("drop", (e) => {
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) queueWizardPhotos(files, true);
+    });
+  }
+  $("wiz-photo-pair-mode")?.addEventListener("change", reclassifyWizardPhotoQueue);
+  $("btn-wiz-clear-photos")?.addEventListener("click", clearWizardPhotoQueue);
+
+  $("btn-wiz-import-photos")?.addEventListener("click", async () => {
+    const company = $("sub-company").value.trim();
+    if (!company) {
+      showMissingCompanyError();
+      showToast("Please select a Grading Company (PSA, CGC, Beckett, or TAG) at the top first!");
+      return;
+    }
+    if (!queuedWizardPhotos.length) {
+      showToast("Drop or select card photos first.");
+      return;
+    }
+    const btn = $("btn-wiz-import-photos");
+    btn.disabled = true;
+    const pairs = (queuedWizardPairs || []).map((p) => ({
+      front: queuedWizardPhotos[p.front_index],
+      back: p.back_index !== null && p.back_index !== undefined ? queuedWizardPhotos[p.back_index] : null,
+    })).filter((p) => p.front);
+    if (!pairs.length) {
+      btn.disabled = false;
+      showToast("No card photos queued.");
+      return;
+    }
+    btn.textContent = "Creating Submission...";
+    let createdSubId = null;
+    try {
+      const chChecked = Array.from(document.querySelectorAll(".wiz-channel-cb:checked")).map((cb) => cb.value);
+      const subTitle = $("sub-title").value.trim() || `${company} Photo Sub • ${new Date().toLocaleDateString()}`;
+      const sub = await apiJson("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company,
+          title: subTitle,
+          submission_number: $("sub-number").value.trim(),
+          submitted_date: $("sub-date").value,
+          grading_started_date: $("sub-grading-started")?.value || "",
+          grading_finished_date: $("sub-grading-finished")?.value || "",
+          status: $("sub-not-shipped")?.checked ? "Not Shipped" : "In Grading",
+          submit_channel: chChecked.join(" / "),
+          notes: $("sub-notes").value.trim() || `Imported from ${queuedWizardPhotos.length} photos`,
+        }),
+      });
+      createdSubId = sub.id;
+      const defaultLang = $("sub-default-language")?.value || "";
+      const indexedPairs = pairs.map((p, idx) => ({ ...p, idx: idx + 1 }));
+
+      const bRes = await runBatchWithModal({
+        title: `Importing & Scanning ${pairs.length} Card${pairs.length === 1 ? "" : "s"}`,
+        items: indexedPairs,
+        cancelLabel: "✕ Stop Import",
+        batchSize: 3,
+        workerFn: async (item, signal) => {
+          try {
+            const fd = new FormData();
+            fd.append("card_name", `Card #${item.idx}`);
+            if (defaultLang) fd.append("language", defaultLang);
+            fd.append("raw_front", item.front);
+            if (item.back) fd.append("raw_back", item.back);
+            const created = await apiJson(`/api/submissions/${createdSubId}/cards`, {
+              method: "POST",
+              body: fd,
+              signal,
+            });
+            if (created?.id) {
+              try {
+                await apiJson(`/api/cards/${created.id}/scan-image`, { method: "POST", signal });
+              } catch (_) {}
+            }
+            return Boolean(created?.id);
+          } catch {
+            return false;
+          }
+        },
+      });
+
+      clearWizardPhotoQueue();
+      if (bRes.cancelled) {
+        showToast(`Stopped after ${bRes.successCount} of ${pairs.length} cards.`);
+      } else {
+        showToast(`Imported & scanned ${bRes.successCount} card${bRes.successCount === 1 ? "" : "s"}!`);
+      }
+      openSubmission(createdSubId);
+    } catch (err) {
+      if ($("import-progress-modal")) $("import-progress-modal").style.display = "none";
+      showToast(`Photo import failed: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "📸 Import Photos & Scan Cards";
+    }
+  });
 
   $("wizard-step-1").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -3901,6 +4598,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
     fd.append("card_year", $("wiz-card-year").value.trim());
     fd.append("set_name", $("wiz-set-name").value.trim());
     fd.append("card_number", $("wiz-card-number").value.trim());
+    if ($("sub-default-language")?.value) fd.append("language", $("sub-default-language").value);
     fd.append("fanatics_url", $("wiz-fanatics-url").value.trim());
     fd.append("acquisition_cost", $("wiz-acq-cost").value || "0");
     fd.append("grading_cost", $("wiz-grade-cost").value || "0");
@@ -4028,6 +4726,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
   });
 
   $("sub-card-search").addEventListener("input", applySubCardFilterAndSort);
+  initMultiLangFilter("sub-lang-dropdown", "sub-lang-btn", "sub-lang-menu", state.subSelectedLanguages, applySubCardFilterAndSort);
   $("sub-card-sort").addEventListener("change", applySubCardFilterAndSort);
 
   $("btn-edit-sub-info").addEventListener("click", () => {
@@ -4156,6 +4855,14 @@ $("btn-about-versions")?.addEventListener("click", () => {
     updateBulkSelectionBar();
   });
 
+  $("btn-bulk-deselect-all")?.addEventListener("click", () => {
+    document.querySelectorAll(".card-select-cb").forEach((cb) => {
+      cb.checked = false;
+    });
+    state.selectedCardIds.clear();
+    updateBulkSelectionBar();
+  });
+
   $("btn-bulk-clear").addEventListener("click", () => {
     state.bulkSelectMode = false;
     state.selectedCardIds.clear();
@@ -4169,6 +4876,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
       if (!ids.length) return;
       $("bulk-edit-title").textContent = `Bulk Edit ${ids.length} Selected Card${ids.length === 1 ? "" : "s"}`;
       $("bulk-edit-set").value = "";
+      if ($("bulk-edit-language")) $("bulk-edit-language").value = "";
       $("bulk-edit-acq").value = "";
       $("bulk-edit-grade").value = "";
       $("bulk-edit-ship").value = "";
@@ -4183,11 +4891,13 @@ $("btn-about-versions")?.addEventListener("click", () => {
       if (!ids.length) return;
       const payload = { card_ids: ids };
       const setVal = $("bulk-edit-set").value.trim();
+      const langVal = $("bulk-edit-language")?.value.trim() || "";
       const acqVal = $("bulk-edit-acq").value.trim();
       const grdVal = $("bulk-edit-grade").value.trim();
       const shpVal = $("bulk-edit-ship").value.trim();
       const curVal = $("bulk-edit-curated").value.trim();
       if (setVal !== "") payload.set_name = setVal;
+      if (langVal !== "") payload.language = langVal;
       if (acqVal !== "") payload.acquisition_cost = Number(acqVal);
       if (grdVal !== "") payload.grading_cost = Number(grdVal);
       if (shpVal !== "") payload.shipping_cost = Number(shpVal);
@@ -4238,17 +4948,31 @@ $("btn-about-versions")?.addEventListener("click", () => {
     if (ids.length) openMoveCardModal(ids);
   });
 
-  $("btn-bulk-delete").addEventListener("click", async () => {
+  $("btn-bulk-delete").addEventListener("click", () => {
     const ids = Array.from(state.selectedCardIds);
+    if (!ids.length) return showToast("Select at least one card to delete.");
+    const msgEl = $("bulk-delete-warning-text");
+    if (msgEl) {
+      msgEl.innerHTML = `Caution: If you confirm, <strong>${ids.length} selected card${ids.length === 1 ? "" : "s"}</strong> and any attached scans will be <strong>permanently deleted</strong>. This cannot be undone.`;
+    }
+    if ($("bulk-delete-warning-modal")) $("bulk-delete-warning-modal").style.display = "flex";
+  });
+
+  $("btn-cancel-bulk-delete")?.addEventListener("click", () => {
+    if ($("bulk-delete-warning-modal")) $("bulk-delete-warning-modal").style.display = "none";
+  });
+
+  $("btn-confirm-bulk-delete")?.addEventListener("click", async () => {
+    const ids = Array.from(state.selectedCardIds);
+    if ($("bulk-delete-warning-modal")) $("bulk-delete-warning-modal").style.display = "none";
     if (!ids.length) return;
-    if (!confirm(`Delete ${ids.length} selected card${ids.length === 1 ? "" : "s"}?`)) return;
     const res = await apiJson("/api/cards/bulk-delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ card_ids: ids }),
     });
     state.selectedCardIds.clear();
-    showToast(`Deleted ${res.deleted_count} cards.`);
+    showToast(`Deleted ${res.deleted_count} card${res.deleted_count === 1 ? "" : "s"}.`);
     openSubmission(state.currentSubId, false, "preserve");
   });
 
@@ -4318,32 +5042,18 @@ $("btn-about-versions")?.addEventListener("click", () => {
 
   $("btn-pull-value").addEventListener("click", async () => {
     const mktStatus = $("market-fetch-status") || $("cert-fetch-status");
-    mktStatus.textContent = "Searching PriceCharting for current graded value...";
+    const cName = ($("edit-card-name")?.value || state.currentCardData?.card_name || "").trim();
+    const cNum = ($("edit-card-number")?.value || state.currentCardData?.card_number || "").trim();
+    if (mktStatus) mktStatus.textContent = "Searching TCGplayer / eBay Sold pricing for verification...";
+    const modalCtrl = openVerifyValueModal(null, { loading: true, cardName: cName, cardNumber: cNum });
     try {
-      const res = await apiJson(`/api/cards/${state.currentCardId}/fetch-value`, { method: "POST" });
-      mktStatus.innerHTML = res.source_url
-        ? `${escapeHtml(res.message)} <a href="${escapeHtml(res.source_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary)">View on PriceCharting ↗</a>`
-        : escapeHtml(res.message);
-      if (res.success && (res.price != null || (res.card && res.card.set_name))) {
-        captureCardFormSnapshot();
-        $("btn-undo-autofill").style.display = "inline-flex";
-      }
-      if (res.card) {
-        state.currentCardData = res.card;
-        if (res.card.set_name) $("edit-set-name").value = res.card.set_name;
-        if (res.card.card_number) $("edit-card-number").value = res.card.card_number;
-        if (res.card.card_year) $("edit-card-year").value = res.card.card_year;
-      }
-      if (res.success && res.price != null) {
-        $("edit-market-value").value = res.price;
-        updateComputedCardMetrics();
-        showToast(`Market value updated: ${fmtMoney(res.price)}`);
-      } else {
-        showToast("Check PriceCharting link or enter value manually.");
-      }
+      const res = await apiJson(`/api/cards/${state.currentCardId}/fetch-value?preview=true`, { method: "POST" });
+      if (modalCtrl?.setResult) modalCtrl.setResult(res);
+      else openVerifyValueModal(res);
+      if (mktStatus) mktStatus.textContent = "";
     } catch (err) {
-      const mktStatus = $("market-fetch-status") || $("cert-fetch-status");
-      mktStatus.textContent = err.message;
+      if (modalCtrl?.setError) modalCtrl.setError(err.message || "Search failed.");
+      if (mktStatus) mktStatus.textContent = err.message;
     }
   });
 
@@ -4387,10 +5097,15 @@ $("btn-about-versions")?.addEventListener("click", () => {
         : escapeHtml(res.message);
       if (res.card) {
         state.currentCardData = res.card;
-        if (res.card.card_name) $("edit-card-name").value = res.card.card_name;
+        if (res.card.actual_subgrades) setActualSubgradesUI(res.card.actual_subgrades);
+        if (res.card.card_name) {
+          $("edit-card-name").value = res.card.card_name;
+          if ($("card-detail-heading")) $("card-detail-heading").textContent = `${res.card.card_name} (${res.card.submission_company} • ${res.card.submission_title})`;
+        }
         if (res.card.card_number) $("edit-card-number").value = res.card.card_number;
         if (res.card.set_name) $("edit-set-name").value = res.card.set_name;
         if (res.card.market_value != null) setCostInputValue($("edit-market-value"), res.card.market_value);
+        if (res.card.raw_market_value != null && $("edit-raw-market-value")) setCostInputValue($("edit-raw-market-value"), res.card.raw_market_value);
         if (res.card.pricecharting_url && $("edit-pc-url")) $("edit-pc-url").value = res.card.pricecharting_url;
         if ($("link-pc-url") && res.source_url) {
           $("link-pc-url").href = res.source_url;
@@ -4411,11 +5126,12 @@ $("btn-about-versions")?.addEventListener("click", () => {
     if (!snap) return;
     $("edit-card-name").value = snap.card_name;
     $("edit-card-year").value = snap.card_year;
+    if ($("edit-card-language")) $("edit-card-language").value = snap.language || "";
     $("edit-set-name").value = snap.set_name;
     $("edit-card-number").value = snap.card_number;
     $("edit-actual-grade").value = snap.actual_grade;
     $("edit-market-value").value = snap.market_value;
-    $("edit-status").value = snap.status;
+    setCardStatusValue(snap.status);
     updateComputedCardMetrics();
     await saveCurrentCardChanges(true);
     state.lastCardSnapshot = null;
@@ -4450,6 +5166,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
     const fd = new FormData();
     fd.append("card_name", cardName);
     fd.append("card_year", $("edit-card-year").value.trim());
+    fd.append("language", ($("edit-card-language")?.value || "").trim());
     fd.append("set_name", $("edit-set-name").value.trim());
     fd.append("card_number", $("edit-card-number").value.trim());
     fd.append("status", $("edit-status").value);
@@ -4463,9 +5180,11 @@ $("btn-about-versions")?.addEventListener("click", () => {
     fd.append("pred_surface", $("edit-pred-surface").value);
     fd.append("cert_number", $("edit-cert-number").value.trim());
     fd.append("actual_grade", $("edit-actual-grade").value.trim());
+    syncActualSubgradesHidden();
     fd.append("actual_subgrades", $("edit-actual-subgrades").value.trim());
     fd.append("initial_graded_value", $("edit-initial-graded-value").value);
     fd.append("market_value", $("edit-market-value").value);
+    if ($("edit-raw-market-value")) fd.append("raw_market_value", $("edit-raw-market-value").value);
     fd.append("fanatics_url", $("edit-fanatics-url").value.trim());
     if ($("edit-pc-url")) fd.append("pricecharting_url", $("edit-pc-url").value.trim());
     fd.append("sold_price", $("edit-sold-price").value);
@@ -4489,10 +5208,97 @@ $("btn-about-versions")?.addEventListener("click", () => {
     openCardDetail(state.currentCardId, false);
   });
 
-  $("img-raw-front").addEventListener("click", () => openCardSpinLightbox("raw", "front"));
-  $("img-raw-back").addEventListener("click", () => openCardSpinLightbox("raw", "back"));
-  $("img-cert-front").addEventListener("click", () => openCardSpinLightbox("cert", "front"));
-  $("img-cert-back").addEventListener("click", () => openCardSpinLightbox("cert", "back"));
+  $("edit-card-form").querySelectorAll("input:not([type=file]):not([type=checkbox]):not([type=radio])").forEach((inp) => {
+    inp.addEventListener("keydown", async (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        inp.blur();
+        await saveCurrentCardChanges(false);
+        openCardDetail(state.currentCardId, false);
+      }
+    });
+  });
+
+  document.querySelectorAll(".card-thumb-strip .photo-slot").forEach((slot) => {
+    slot.addEventListener("click", () => {
+      selectMainCardPhoto(slot.dataset.side);
+    });
+    slot.addEventListener("dblclick", () => {
+      const s = slot.dataset.side || "cert_front";
+      const [grp, sd] = s.split("_");
+      openCardSpinLightbox(grp, sd);
+    });
+  });
+  const openSelectedLightbox = () => {
+    const s = state.selectedCardPhotoSide || "cert_front";
+    const [grp, sd] = s.split("_");
+    openCardSpinLightbox(grp, sd);
+  };
+  $("card-main-stage-img")?.addEventListener("click", openSelectedLightbox);
+  $("btn-main-lightbox")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openSelectedLightbox();
+  });
+  $("btn-main-open-file")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const relPath = getCardImageBySide(state.currentCardData, state.selectedCardPhotoSide || "cert_front");
+    openLocalPath(relPath, "file");
+  });
+  $("btn-main-open-folder")?.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const relPath = getCardImageBySide(state.currentCardData, state.selectedCardPhotoSide || "cert_front");
+    openLocalPath(relPath, "folder");
+  });
+  $("btn-copy-card-name")?.addEventListener("click", async () => {
+    const val = ($("edit-card-name")?.value || "").trim();
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+    } catch (_) {
+      const tmp = document.createElement("textarea");
+      tmp.value = val;
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+    }
+    const btn = $("btn-copy-card-name");
+    if (btn) {
+      const prev = btn.textContent;
+      btn.textContent = "✅ Copied";
+      setTimeout(() => { btn.textContent = prev; }, 1400);
+    }
+    showToast(`Copied "${val}"`);
+  });
+  $("edit-actual-grade")?.addEventListener("input", updateComputedCardMetrics);
+  ["edit-actual-corners", "edit-actual-edges", "edit-actual-centering", "edit-actual-surface"].forEach((id) => {
+    $(id)?.addEventListener("input", syncActualSubgradesHidden);
+  });
+  $("edit-raw-market-value")?.addEventListener("input", updateComputedCardMetrics);
+  document.querySelectorAll("#card-status-pills .status-pill-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      setCardStatusValue(btn.dataset.status);
+    });
+  });
+  const curDateEl = $("edit-curated-date");
+  const curPickerEl = $("edit-curated-date-picker");
+  if (curDateEl) {
+    curDateEl.addEventListener("blur", () => {
+      const norm = normalizeCuratedDateStr(curDateEl.value);
+      if (norm !== curDateEl.value) curDateEl.value = norm;
+    });
+  }
+  if ($("btn-curated-date-cal") && curPickerEl && curDateEl) {
+    $("btn-curated-date-cal").addEventListener("click", () => {
+      const norm = normalizeCuratedDateStr(curDateEl.value);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(norm)) curPickerEl.value = norm;
+      if (typeof curPickerEl.showPicker === "function") curPickerEl.showPicker();
+      else curPickerEl.click();
+    });
+    curPickerEl.addEventListener("change", () => {
+      if (curPickerEl.value) curDateEl.value = curPickerEl.value;
+    });
+  }
 
   ["wiz-raw-front", "wiz-raw-back"].forEach((id) => {
     $(id).addEventListener("change", (e) => {
@@ -4590,7 +5396,6 @@ $("btn-about-versions")?.addEventListener("click", () => {
       if (mSub) target = { view: "submission", subId: Number(mSub[1]) };
       else if (mCard) target = { view: "card", cardId: Number(mCard[1]) };
       else if (h === "#all-cards") target = { view: "all-cards" };
-      else if (h === "#auctions") target = { view: "auctions" };
       else if (h === "#wizard") target = { view: "wizard" };
       else target = { view: "home" };
     }
@@ -4600,8 +5405,6 @@ $("btn-about-versions")?.addEventListener("click", () => {
       openCardDetail(target.cardId, false);
     } else if (target.view === "all-cards") {
       openAllCardsView(false, "restore");
-    } else if (target.view === "auctions") {
-      openAuctionsView(false);
     } else if (target.view === "wizard") {
       startNewSubmissionWizard(false);
     } else {
@@ -4654,15 +5457,102 @@ $("btn-about-versions")?.addEventListener("click", () => {
 });
 
 
-const CURRENT_APP_VERSION = "0.93.2";
+
+const CARD_LANGUAGE_OPTIONS = [
+  "English",
+  "Japanese",
+  "Chinese (Traditional)",
+  "Chinese (Simplified)",
+  "Korean",
+  "Indonesian",
+  "Thai",
+  "Spanish",
+  "French",
+  "German",
+  "Italian",
+  "Portuguese",
+];
+
+function syncMultiLangDropdownUI(btnId, menuId, selectedSet) {
+  const btn = $(btnId);
+  const menu = $(menuId);
+  if (btn) {
+    if (!selectedSet || selectedSet.size === 0) {
+      btn.textContent = "🌐 All Languages ▾";
+    } else if (selectedSet.size === 1) {
+      btn.textContent = `🌐 ${Array.from(selectedSet)[0]} ▾`;
+    } else {
+      btn.textContent = `🌐 ${selectedSet.size} Languages ▾`;
+    }
+  }
+  if (menu) {
+    menu.querySelectorAll("input[type='checkbox'][data-lang]").forEach((cb) => {
+      cb.checked = selectedSet.has(cb.dataset.lang);
+    });
+  }
+}
+
+function initMultiLangFilter(dropdownId, btnId, menuId, selectedSet, onChange) {
+  const dropdown = $(dropdownId);
+  const btn = $(btnId);
+  const menu = $(menuId);
+  if (!dropdown || !btn || !menu) return;
+
+  menu.innerHTML = "";
+  const resetRow = document.createElement("div");
+  resetRow.className = "multi-lang-item multi-lang-reset";
+  resetRow.textContent = "All Languages (Clear)";
+  resetRow.addEventListener("click", (e) => {
+    e.stopPropagation();
+    selectedSet.clear();
+    syncMultiLangDropdownUI(btnId, menuId, selectedSet);
+    onChange();
+  });
+  menu.appendChild(resetRow);
+
+  for (const lang of CARD_LANGUAGE_OPTIONS) {
+    const label = document.createElement("label");
+    label.className = "multi-lang-item";
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.dataset.lang = lang;
+    cb.checked = selectedSet.has(lang);
+    cb.addEventListener("change", (e) => {
+      e.stopPropagation();
+      if (cb.checked) selectedSet.add(lang);
+      else selectedSet.delete(lang);
+      syncMultiLangDropdownUI(btnId, menuId, selectedSet);
+      onChange();
+    });
+    label.appendChild(cb);
+    const span = document.createElement("span");
+    span.textContent = lang;
+    label.appendChild(span);
+    label.addEventListener("click", (e) => e.stopPropagation());
+    menu.appendChild(label);
+  }
+
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const isOpen = menu.style.display !== "none";
+    document.querySelectorAll(".multi-lang-menu").forEach((m) => (m.style.display = "none"));
+    menu.style.display = isOpen ? "none" : "flex";
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!dropdown.contains(e.target)) {
+      menu.style.display = "none";
+    }
+  });
+
+  syncMultiLangDropdownUI(btnId, menuId, selectedSet);
+}
+
+const CURRENT_APP_VERSION = "0.94.0.3";
 const CURRENT_UPDATE_BULLETS = [
-  "Fixed Stop Import immediately deleting the submission in the background before the Keep vs. Delete popup appeared, and added instant abort for in-flight cert scan requests.",
-  "Fixed Setup Wizard version detection when extracting directly into an existing install folder (reads Windows Registry version instead of showing the same version -> same version).",
-  "Added a theme-matched Grading Turnaround card in the top-right corner of Submission Detail with Business Days, Calendar Days, an Edit Dates modal, and an info tooltip.",
-  "Excluded weekends and all 11 observed US federal holidays from Business Days across the UI and share infographics.",
-  "Standardized Home submission card headers into two clean rows with full day-counter badges and right-aligned Edit/Delete icons.",
-  "Upgraded Share Infographics with a 3-column bottom row (Grade Breakdown, Grading Turnaround, larger Featured Slabs / Raw Cards fallback) and a dedicated Pristine 10s callout in the Gem Rate card.",
-  "Fixed Home search by Order / Submission # (including comma-separated numbers) and full multi-part version display (0.xx.xx.x) in the Setup Wizard and About modal.",
+  "Dropping a file onto the Create Submission page now stages it so you can fill in details & options before clicking Import.",
+  "Visual Front/Back Photo Queue with live Card Preview cards, 1-click Swap/Split, and improved back-card detection.",
+  "Authentic Pokéball SVG designs (including Premier Ball with reddish band & center ring) with dynamic 2D elastic collision physics.",
 ];
 
 async function openExternalUrl(url) {
@@ -4689,14 +5579,15 @@ window.addEventListener("message", (ev) => {
 });
 
 function maybeShowWelcomeUpdateModal() {
-  if (localStorage.getItem("tcg_vault_welcome_disabled") === "1") return;
+  if (localStorage.getItem("tcg_vault_welcome_disabled_ver") === CURRENT_APP_VERSION) return;
   const modal = $("welcome-update-modal");
   const list = $("welcome-update-bullets");
   const cb = $("welcome-disable-cb");
   const badge = $("welcome-version-badge");
   if (!modal || !list) return;
   if (badge) badge.textContent = `v${CURRENT_APP_VERSION}`;
-  list.innerHTML = CURRENT_UPDATE_BULLETS.map((b) => `<li>${escapeHtml(b)}</li>`).join("");
+  const latestItems = (PAGE_HELP_CONTENT?.versions?.[0]?.items) || CURRENT_UPDATE_BULLETS;
+  list.innerHTML = latestItems.map((b) => `<li>${escapeHtml(b)}</li>`).join("");
   if (cb) cb.checked = false;
   modal.style.display = "flex";
 }
@@ -4705,7 +5596,7 @@ function closeWelcomeUpdateModal() {
   const modal = $("welcome-update-modal");
   const cb = $("welcome-disable-cb");
   if (cb && cb.checked) {
-    localStorage.setItem("tcg_vault_welcome_disabled", "1");
+    localStorage.setItem("tcg_vault_welcome_disabled_ver", CURRENT_APP_VERSION);
   }
   if (modal) modal.style.display = "none";
 }
@@ -4766,3 +5657,489 @@ document.addEventListener("wheel", (e) => {
     strip.scrollLeft += e.deltaY;
   }
 }, { passive: false });
+
+
+function applySingleValueResultToUI(res, appliedCard) {
+  const mktStatus = $("market-fetch-status") || $("cert-fetch-status");
+  const uLow = (res.source_url || "").toLowerCase();
+  const linkLabel = uLow.includes("tcgplayer.com")
+    ? "View on TCGplayer ↗"
+    : (uLow.includes("ebay.com") ? "View eBay Sold Comps ↗" : "View on PriceCharting ↗");
+  if (mktStatus) {
+    mktStatus.innerHTML = res.source_url
+      ? `${escapeHtml(res.message || "Value updated.")} <a href="${escapeHtml(res.source_url)}" target="_blank" rel="noopener noreferrer" style="color:var(--primary)">${linkLabel}</a>`
+      : escapeHtml(res.message || "Value updated.");
+  }
+  captureCardFormSnapshot();
+  if ($("btn-undo-autofill")) $("btn-undo-autofill").style.display = "inline-flex";
+  if (appliedCard) {
+    state.currentCardData = appliedCard;
+    if (appliedCard.card_name) $("edit-card-name").value = appliedCard.card_name;
+    if (appliedCard.set_name) $("edit-set-name").value = appliedCard.set_name;
+    if (appliedCard.card_number) $("edit-card-number").value = appliedCard.card_number;
+    if (appliedCard.card_year) $("edit-card-year").value = appliedCard.card_year;
+    if (appliedCard.language && $("edit-card-language")) $("edit-card-language").value = appliedCard.language;
+    if (appliedCard.pricecharting_url && $("edit-pc-url")) $("edit-pc-url").value = appliedCard.pricecharting_url;
+    if (appliedCard.raw_market_value != null && $("edit-raw-market-value")) {
+      setCostInputValue($("edit-raw-market-value"), appliedCard.raw_market_value);
+    }
+    if (appliedCard.market_value != null && $("edit-market-value")) {
+      $("edit-market-value").value = appliedCard.market_value;
+    }
+  }
+  updateComputedCardMetrics();
+}
+
+function openVerifyValueModal(initialRes, opts = {}) {
+  const modal = $("verify-value-modal");
+  if (!modal) return null;
+  let current = initialRes || { card_name: opts.cardName || "", card_number: opts.cardNumber || "" };
+  const closeModal = () => { modal.style.display = "none"; };
+  $("btn-close-verify-value").onclick = closeModal;
+  $("btn-cancel-verify-value").onclick = closeModal;
+
+  const showSearchingState = (queryLabel) => {
+    $("verify-value-source-label").textContent = "SEARCHING MARKET SOURCES...";
+    $("verify-value-matched-name").textContent = queryLabel || current.card_name || "Searching...";
+    $("verify-value-matched-meta").textContent = "Querying TCGplayer (English Pokémon Cards) & market comps...";
+    if ($("verify-value-img")) $("verify-value-img").style.display = "none";
+    if ($("verify-value-prices")) $("verify-value-prices").innerHTML = "";
+    if ($("verify-value-hero-price")) $("verify-value-hero-price").style.display = "none";
+    if ($("verify-value-direct-link")) $("verify-value-direct-link").style.display = "none";
+    if ($("verify-value-candidates")) {
+      $("verify-value-candidates").style.display = "none";
+      $("verify-value-candidates").innerHTML = "";
+    }
+    $("verify-value-msg").innerHTML = `<div class="verify-searching-status"><span>⏳</span><span>Searching for "${escapeHtml(queryLabel || "card")}" — fetching card options &amp; prices...</span></div>`;
+    $("btn-confirm-verify-value").disabled = true;
+  };
+
+  const renderPreview = (r) => {
+    current = r || {};
+    const imgEl = $("verify-value-img");
+    if (imgEl) {
+      if (r.matched_image) {
+        imgEl.dataset.triedFallback = "";
+        imgEl.onerror = () => {
+          if (!imgEl.dataset.triedFallback && imgEl.src.includes("_in_400x400.jpg")) {
+            imgEl.dataset.triedFallback = "1";
+            imgEl.src = imgEl.src.replace("_in_400x400.jpg", "_200w.jpg");
+          } else {
+            imgEl.style.display = "none";
+          }
+        };
+        imgEl.src = r.matched_image;
+        imgEl.style.display = "block";
+        attachHoverPreviewToThumb(imgEl);
+      } else {
+        imgEl.style.display = "none";
+      }
+    }
+    $("verify-value-source-label").textContent = r.source ? `Matched via ${r.source}${r.is_raw_only ? " (Raw / Not Submitted)" : ""}` : "No Automatic Match Found";
+    $("verify-value-matched-name").textContent = r.matched_name || r.card_name || "Unknown Card";
+    const metaParts = [r.matched_set || r.suggested_set, (r.matched_number || r.suggested_number) ? `#${r.matched_number || r.suggested_number}` : "", r.matched_language].filter(Boolean);
+    $("verify-value-matched-meta").textContent = metaParts.join(" • ") || "Check the link below if this is not the exact card.";
+    const pricesEl = $("verify-value-prices");
+    const pills = [];
+    if (r.raw_price != null) pills.push(`<span class="pill" style="border-color:var(--primary);color:var(--primary);font-weight:800;">Raw: ${fmtMoney(r.raw_price)}</span>`);
+    if (r.price != null) pills.push(`<span class="pill" style="border-color:var(--green,#10b981);color:var(--green,#10b981);font-weight:800;">Graded: ${fmtMoney(r.price)}</span>`);
+    if (!pills.length) pills.push(`<span class="muted">No price found automatically.</span>`);
+    pricesEl.innerHTML = pills.join("");
+
+    const heroBox = $("verify-value-hero-price");
+    const heroLabel = $("verify-value-hero-price-label");
+    const heroVal = $("verify-value-hero-price-val");
+    if (heroBox && heroLabel && heroVal) {
+      const displayPrice = (r.price != null) ? r.price : r.raw_price;
+      if (displayPrice != null) {
+        heroLabel.textContent = (r.price != null) ? "GRADED MARKET" : "RAW MARKET";
+        heroVal.textContent = fmtMoney(displayPrice);
+        heroBox.style.display = "flex";
+      } else {
+        heroBox.style.display = "none";
+      }
+    }
+
+    $("verify-value-msg").textContent = r.message || "";
+    const directA = $("verify-value-direct-link");
+    if (r.source_url) {
+      directA.href = r.source_url;
+      directA.style.display = "inline-flex";
+    } else {
+      directA.style.display = "none";
+    }
+    const candBox = $("verify-value-candidates");
+    const cands = Array.isArray(r.candidates) ? r.candidates : [];
+    if (candBox) {
+      if (cands.length > 1) {
+        candBox.style.display = "flex";
+        candBox.innerHTML = `<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-bottom:2px;">Multiple Matches Found (${cands.length}) — Click to Select (Hover Image to Zoom):</div>` + cands.map((c, idx) => {
+          const active = c.source_url && c.source_url === r.source_url;
+          const meta = [c.set_name, c.number ? `#${c.number}` : ""].filter(Boolean).join(" • ");
+          return `
+            <button type="button" class="btn ${active ? "btn-primary" : "btn-secondary"} btn-sm verify-cand-item" data-cand-idx="${idx}" style="display:flex;align-items:center;gap:8px;justify-content:space-between;text-align:left;padding:6px 8px;width:100%;">
+              <span style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+                ${c.image ? `<img src="${escapeHtml(c.image)}" alt="" class="verify-cand-thumb" style="width:28px;height:38px;object-fit:contain;border-radius:4px;flex-shrink:0;cursor:zoom-in;" />` : ""}
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  <strong>${escapeHtml(c.name || "Card")}</strong>${meta ? ` <span style="opacity:0.8;font-weight:400;">(${escapeHtml(meta)})</span>` : ""}
+                </span>
+              </span>
+              <span style="font-weight:800;flex-shrink:0;">${c.raw_price != null ? fmtMoney(c.raw_price) : "—"}</span>
+            </button>`;
+        }).join("");
+        candBox.querySelectorAll(".verify-cand-thumb").forEach((img) => attachHoverPreviewToThumb(img));
+        candBox.querySelectorAll(".verify-cand-item").forEach((btn) => {
+          btn.onclick = async () => {
+            const chosen = cands[Number(btn.dataset.candIdx)];
+            if (!chosen) return;
+            if (chosen.raw_price == null && chosen.source_url && state.currentCardId) {
+              btn.disabled = true;
+              try {
+                const fetched = await apiJson(`/api/cards/${state.currentCardId}/fetch-value-url`, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ url: chosen.source_url, preview: true }),
+                });
+                chosen.raw_price = fetched.raw_price;
+                chosen.set_name = fetched.matched_set || chosen.set_name;
+                chosen.number = fetched.matched_number || chosen.number;
+                chosen.image = fetched.matched_image || chosen.image;
+              } catch (_) {}
+              btn.disabled = false;
+            }
+            renderPreview({
+              ...current,
+              raw_price: chosen.raw_price,
+              source: chosen.source || current.source,
+              source_url: chosen.source_url || current.source_url,
+              matched_name: chosen.name || current.matched_name,
+              matched_set: chosen.set_name || "",
+              matched_number: chosen.number || "",
+              matched_language: chosen.language || current.matched_language || "English",
+              matched_image: chosen.image || current.matched_image,
+              suggested_set: chosen.set_name || current.suggested_set,
+              suggested_number: chosen.number || current.suggested_number,
+              message: `Selected ${chosen.name}${chosen.set_name ? " (" + chosen.set_name + ")" : ""}: ${chosen.raw_price != null ? fmtMoney(chosen.raw_price) : "No price"}`,
+            });
+          };
+        });
+      } else {
+        candBox.style.display = "none";
+        candBox.innerHTML = "";
+      }
+    }
+    $("verify-value-custom-url").value = "";
+    $("btn-confirm-verify-value").disabled = (r.raw_price == null && r.price == null);
+  };
+
+  if (opts.loading) {
+    const initQ = [opts.cardName || "", opts.cardNumber || ""].filter(Boolean).join(" ");
+    if ($("verify-value-requery-input")) $("verify-value-requery-input").value = initQ;
+    showSearchingState(initQ);
+  } else {
+    renderPreview(initialRes);
+    if ($("verify-value-requery-input")) {
+      $("verify-value-requery-input").value = [initialRes?.card_name || "", initialRes?.card_number || ""].filter(Boolean).join(" ");
+    }
+  }
+
+  const runRequery = async () => {
+    const q = ($("verify-value-requery-input")?.value || "").trim();
+    if (!q || !state.currentCardId) return;
+    const b = $("btn-verify-value-requery");
+    if (b) { b.disabled = true; b.textContent = "Searching..."; }
+    showSearchingState(q);
+    try {
+      const res = await apiJson(`/api/cards/${state.currentCardId}/fetch-value?preview=true&q=${encodeURIComponent(q)}`, { method: "POST" });
+      renderPreview(res);
+    } catch (err) {
+      $("verify-value-msg").textContent = err.message || "Search failed.";
+      showToast(err.message || "Search failed.");
+    } finally {
+      if (b) { b.disabled = false; b.textContent = "🔍 Re-Search"; }
+    }
+  };
+  if ($("btn-verify-value-requery")) {
+    $("btn-verify-value-requery").onclick = runRequery;
+  }
+  if ($("verify-value-requery-input")) {
+    $("verify-value-requery-input").onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        runRequery();
+      }
+    };
+  }
+  if ($("verify-value-custom-url")) {
+    $("verify-value-custom-url").onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        $("btn-verify-pull-custom")?.click();
+      }
+    };
+  }
+
+  const buildSearchQuery = () => {
+    const typed = ($("verify-value-requery-input")?.value || "").trim();
+    if (typed) return typed;
+    const nm = (current.card_name || $("edit-card-name")?.value || "").trim();
+    const num = (current.suggested_number || current.matched_number || $("edit-card-number")?.value || "").trim();
+    return [nm, num].filter(Boolean).join(" ");
+  };
+  $("btn-verify-open-tcg").onclick = () => {
+    const q = buildSearchQuery();
+    const target = `https://www.tcgplayer.com/search/pokemon/product?Language=English&productLineName=pokemon&q=${encodeURIComponent(q)}&view=grid&ProductTypeName=Cards&page=1`;
+    openExternalUrl(target);
+    $("verify-value-custom-url").focus();
+  };
+  $("btn-verify-open-pc").onclick = () => {
+    const q = buildSearchQuery();
+    const target = `https://www.pricecharting.com/search-products?q=${encodeURIComponent(q)}&type=prices`;
+    openExternalUrl(target);
+    $("verify-value-custom-url").focus();
+  };
+
+  $("btn-verify-pull-custom").onclick = async () => {
+    const customUrl = $("verify-value-custom-url").value.trim();
+    if (!customUrl) return showToast("Paste a TCGplayer or PriceCharting URL first.");
+    const btn = $("btn-verify-pull-custom");
+    btn.disabled = true;
+    btn.textContent = "Checking...";
+    try {
+      const res = await apiJson(`/api/cards/${state.currentCardId}/fetch-value-url`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: customUrl, preview: true }),
+      });
+      renderPreview({ ...current, ...res, search_url: current.search_url });
+    } catch (err) {
+      showToast(err.message || "Could not read that URL.");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🔗 Check Link";
+    }
+  };
+
+  $("btn-confirm-verify-value").onclick = async () => {
+    const btn = $("btn-confirm-verify-value");
+    btn.disabled = true;
+    btn.textContent = "Applying...";
+    try {
+      const applied = await apiJson(`/api/cards/${state.currentCardId}/apply-value`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          price: current.price,
+          raw_price: current.raw_price,
+          source: current.source || "",
+          source_url: current.source_url || "",
+          set_name: current.suggested_set || current.matched_set || "",
+          card_number: current.suggested_number || current.matched_number || "",
+          language: current.matched_language || "",
+          matched_image: current.matched_image || "",
+        }),
+      });
+      applySingleValueResultToUI(current, applied.card);
+      if (applied.card?.raw_front_image && state.currentCardId) {
+        openCardDetail(state.currentCardId, false);
+      }
+      closeModal();
+      showToast("Verified card value applied!");
+    } catch (err) {
+      showToast(err.message || "Failed to apply value.");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✅ Confirm & Apply";
+    }
+  };
+
+  modal.style.display = "flex";
+  return {
+    setResult: (res) => {
+      renderPreview(res);
+      if ($("verify-value-requery-input") && !$("verify-value-requery-input").value.trim()) {
+        $("verify-value-requery-input").value = [res?.card_name || "", res?.card_number || ""].filter(Boolean).join(" ");
+      }
+    },
+    setError: (msg) => {
+      $("verify-value-source-label").textContent = "Search Error";
+      $("verify-value-msg").textContent = msg || "Could not complete search.";
+    },
+  };
+}
+
+function openBulkVerifyValueModal(items) {
+  const modal = $("bulk-verify-value-modal");
+  const listEl = $("bulk-verify-list");
+  if (!modal || !listEl) return;
+  const closeModal = () => { modal.style.display = "none"; };
+  $("btn-close-bulk-verify").onclick = closeModal;
+  $("btn-cancel-bulk-verify").onclick = closeModal;
+
+  const stateRows = items.map((it) => ({ card: it.card, preview: it.preview || {} }));
+
+  const renderRows = () => {
+    listEl.innerHTML = stateRows.map((row, idx) => {
+      const c = row.card;
+      const p = row.preview;
+      const hasVal = p.raw_price != null || p.price != null;
+      const valText = [
+        p.raw_price != null ? `Raw: ${fmtMoney(p.raw_price)}` : null,
+        p.price != null ? `Graded: ${fmtMoney(p.price)}` : null,
+      ].filter(Boolean).join(" • ") || "No price found";
+      const matchMeta = [p.matched_name || "—", p.matched_set || p.suggested_set, (p.matched_number || p.suggested_number) ? `#${p.matched_number || p.suggested_number}` : ""].filter(Boolean).join(" • ");
+      return `
+        <div class="bulk-verify-row" data-idx="${idx}" style="display:flex;flex-direction:column;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <input type="checkbox" class="bulk-verify-cb" data-idx="${idx}" ${hasVal ? "checked" : ""} />
+            <div style="flex:1;min-width:200px;">
+              <div style="font-weight:800;font-size:13px;">${escapeHtml(c.card_name)} ${c.card_number ? `#${escapeHtml(c.card_number)}` : ""} <span class="pill" style="font-size:10px;">${escapeHtml(c.status || "")}</span></div>
+              <div class="muted" style="font-size:12px;">Match: <strong>${escapeHtml(matchMeta)}</strong></div>
+            </div>
+            <div style="font-weight:800;font-size:12.5px;color:${hasVal ? "var(--primary)" : "var(--muted)"};">${escapeHtml(valText)}</div>
+            ${p.source_url ? `<a href="${escapeHtml(p.source_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="font-size:11px;">View ↗</a>` : ""}
+            <button type="button" class="btn btn-secondary btn-sm bulk-pick-tcg-btn" data-idx="${idx}" style="font-size:11px;">TCGplayer ↗</button>
+            <button type="button" class="btn btn-secondary btn-sm bulk-pick-pc-btn" data-idx="${idx}" style="font-size:11px;">PriceCharting ↗</button>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="url" class="theme-input bulk-custom-url-input" data-idx="${idx}" placeholder="If wrong match, paste exact TCGplayer / PriceCharting URL here..." style="flex:1;font-size:11.5px;padding:5px 8px;" />
+            <button type="button" class="btn btn-secondary btn-sm bulk-check-url-btn" data-idx="${idx}" style="font-size:11px;">🔗 Check</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll(".bulk-pick-tcg-btn").forEach((b) => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.idx);
+        const r = stateRows[idx].preview;
+        const c = stateRows[idx].card;
+        const q = [c.card_name || "", c.card_number || ""].filter(Boolean).join(" ");
+        const target = `https://www.tcgplayer.com/search/pokemon/product?Language=English&productLineName=pokemon&q=${encodeURIComponent(q)}&view=grid&ProductTypeName=Cards&page=1`;
+        openExternalUrl(target);
+        listEl.querySelector(`.bulk-custom-url-input[data-idx="${idx}"]`)?.focus();
+      };
+    });
+    listEl.querySelectorAll(".bulk-pick-pc-btn").forEach((b) => {
+      b.onclick = () => {
+        const idx = Number(b.dataset.idx);
+        const c = stateRows[idx].card;
+        const q = [c.card_name || "", c.card_number || ""].filter(Boolean).join(" ");
+        openExternalUrl(`https://www.pricecharting.com/search-products?q=${encodeURIComponent(q)}&type=prices`);
+        listEl.querySelector(`.bulk-custom-url-input[data-idx="${idx}"]`)?.focus();
+      };
+    });
+
+    listEl.querySelectorAll(".bulk-check-url-btn").forEach((b) => {
+      b.onclick = async () => {
+        const idx = Number(b.dataset.idx);
+        const inp = listEl.querySelector(`.bulk-custom-url-input[data-idx="${idx}"]`);
+        const u = inp?.value?.trim();
+        if (!u) return showToast("Paste a URL first.");
+        b.disabled = true;
+        b.textContent = "...";
+        try {
+          const res = await apiJson(`/api/cards/${stateRows[idx].card.id}/fetch-value-url`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ url: u, preview: true }),
+          });
+          stateRows[idx].preview = { ...stateRows[idx].preview, ...res };
+          renderRows();
+        } catch (err) {
+          showToast(err.message || "Could not check URL.");
+        } finally {
+          b.disabled = false;
+          b.textContent = "🔗 Check";
+        }
+      };
+    });
+  };
+
+  renderRows();
+
+  $("btn-confirm-bulk-verify").onclick = async () => {
+    const cbs = [...listEl.querySelectorAll(".bulk-verify-cb:checked")];
+    if (!cbs.length) return showToast("Check at least one card to apply.");
+    const btn = $("btn-confirm-bulk-verify");
+    btn.disabled = true;
+    let appliedCount = 0;
+    try {
+      for (const cb of cbs) {
+        const idx = Number(cb.dataset.idx);
+        const row = stateRows[idx];
+        const p = row.preview;
+        if (p.raw_price == null && p.price == null) continue;
+        btn.textContent = `Applying ${appliedCount + 1}/${cbs.length}...`;
+        await apiJson(`/api/cards/${row.card.id}/apply-value`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            price: p.price,
+            raw_price: p.raw_price,
+            source: p.source || "",
+            source_url: p.source_url || "",
+            set_name: p.suggested_set || p.matched_set || "",
+            card_number: p.suggested_number || p.matched_number || "",
+            matched_image: p.matched_image || "",
+          }),
+        });
+        appliedCount++;
+      }
+      closeModal();
+      showToast(`Applied verified values to ${appliedCount} card(s)!`);
+      openSubmission(state.currentSubId, false, "preserve");
+    } catch (err) {
+      showToast(err.message || "Error applying bulk values.");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "✅ Apply Selected Matches";
+    }
+  };
+
+  modal.style.display = "flex";
+}
+
+
+// Card Image OCR Scanner (Single Card & Bulk)
+document.addEventListener("DOMContentLoaded", () => {
+  $("btn-scan-card-image")?.addEventListener("click", async () => {
+    if (!state.currentCardId) return;
+    const btn = $("btn-scan-card-image");
+    if (btn) { btn.disabled = true; btn.textContent = "📷 Scanning..."; }
+    try {
+      const res = await apiJson(`/api/cards/${state.currentCardId}/scan-image`, { method: "POST" });
+      if (res.card) {
+        state.currentCardData = res.card;
+        if (res.card.card_name) $("edit-card-name").value = res.card.card_name;
+        if (res.card.card_number) $("edit-card-number").value = res.card.card_number;
+      }
+      showToast(res.message || "Scan complete.");
+    } catch (err) {
+      showToast(err.message || "Could not scan card photo.");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "📷 Scan Card Photo"; }
+    }
+  });
+
+  $("btn-bulk-scan-images")?.addEventListener("click", async () => {
+    const ids = [...state.selectedCardIds];
+    if (!ids.length) return showToast("Select at least one card first.");
+    const btn = $("btn-bulk-scan-images");
+    if (btn) btn.disabled = true;
+    let ok = 0;
+    try {
+      for (let i = 0; i < ids.length; i++) {
+        if (btn) btn.textContent = `📷 ${i + 1}/${ids.length}...`;
+        try {
+          const res = await apiJson(`/api/cards/${ids[i]}/scan-image`, { method: "POST" });
+          if (res?.success) ok++;
+        } catch (_) {}
+      }
+      showToast(`Scanned ${ok}/${ids.length} card photos for name & number.`);
+      openSubmission(state.currentSubId, false, "preserve");
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "📷 Scan Photos"; }
+    }
+  });
+});

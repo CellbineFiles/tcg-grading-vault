@@ -20,7 +20,7 @@ os.chdir(APP_DIR)
 if os.name == "nt":
     try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TCGGradingVault.LocalApp.0.93.2")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TCGGradingVault.LocalApp.0.94.0.3")
     except Exception:
         pass
 
@@ -69,7 +69,12 @@ def _find_chromium_app_browser() -> str | None:
 
 
 def launch_and_watch_app(url: str, port: int, server: uvicorn.Server, use_browser_tab: bool = False):
-    time.sleep(1.0)
+    for _ in range(40):
+        try:
+            with socket.create_connection((HOST, port), timeout=0.5):
+                break
+        except OSError:
+            time.sleep(0.25)
     if not use_browser_tab:
         app_browser = _find_chromium_app_browser()
         if app_browser:
@@ -106,7 +111,24 @@ if __name__ == "__main__":
     print(f"Starting TCG Grading Vault at {url}")
     print("All data is stored locally in ./data/tcg_tracker.db and ./data/uploads/")
     print("Close the app window (or press Ctrl+C) to stop the server.\n")
-    config = uvicorn.Config(fastapi_app, host=HOST, port=port, reload=False)
-    server = uvicorn.Server(config)
-    threading.Thread(target=launch_and_watch_app, args=(url, port, server, use_browser_tab), daemon=True).start()
-    server.run()
+    try:
+        config = uvicorn.Config(fastapi_app, host=HOST, port=port, reload=False)
+        server = uvicorn.Server(config)
+        threading.Thread(target=launch_and_watch_app, args=(url, port, server, use_browser_tab), daemon=True).start()
+        server.run()
+    except Exception as exc:
+        import traceback
+        err_txt = traceback.format_exc()
+        try:
+            (APP_DIR / "data").mkdir(parents=True, exist_ok=True)
+            with open(APP_DIR / "data" / "app_run.log", "a", encoding="utf-8") as lf:
+                lf.write(f"\n[LAUNCH ERROR] {err_txt}\n")
+        except Exception:
+            pass
+        if os.name == "nt":
+            try:
+                import ctypes
+                ctypes.windll.user32.MessageBoxW(0, f"TCG Grading Vault failed to start:\n\n{exc}\n\nSee data/app_run.log for details.", "TCG Grading Vault Error", 0x10)
+            except Exception:
+                pass
+        raise

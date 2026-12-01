@@ -84,7 +84,7 @@ def _draw_stat_box(draw: ImageDraw.ImageDraw, box, label: str, value: str, sub: 
     _draw_round_rect(draw, box, 16, fill=bg_color, outline=(148, 163, 184, 60), width=2)
     draw.line([(x1 + 16, y1 + 2), (x2 - 16, y1 + 2)], fill=accent_color, width=4)
 
-    f_lbl = _load_font(16, bold=True)
+    f_lbl = _load_font(14 if (right_stat and len(label or "") > 16) else 16, bold=True)
     f_val = _load_font(44 if not right_stat else 40, bold=True)
     f_sub = _load_font(15 if len(sub or "") > 36 else 17, bold=False)
 
@@ -95,7 +95,7 @@ def _draw_stat_box(draw: ImageDraw.ImageDraw, box, label: str, value: str, sub: 
 
     if right_stat:
         r_lbl, r_val, r_sub = right_stat
-        mid_x = x1 + int((x2 - x1) * 0.54)
+        mid_x = x1 + int((x2 - x1) * 0.56)
         draw.line([(mid_x, y1 + 20), (mid_x, y2 - 18)], fill=(51, 65, 85), width=2)
         draw.text((mid_x + 18, y1 + 15), r_lbl.upper(), font=_load_font(15, bold=True), fill=accent_color)
         draw.text((mid_x + 18, y1 + 42), r_val, font=_load_font(36, bold=True), fill=val_color)
@@ -366,7 +366,10 @@ def generate_summary_infographic(
         x1 = 60 + col * (bw + gap_x)
         y1 = top_y + row * (bh + gap_y)
         r_stat = None
-        if idx == 1 and pristine_item:
+        if idx == 0 and "not_submitted_cards" in stats:
+            ns_cnt = int(stats.get("not_submitted_cards") or 0)
+            r_stat = ("NOT SUBMITTED", f"{ns_cnt}", f"card{'' if ns_cnt == 1 else 's'} pending")
+        elif idx == 1 and pristine_item:
             p_cnt = int(pristine_item.get("count", 0))
             p_pct = pristine_item.get("pct", 0)
             r_stat = ("PRISTINE 10s", f"{p_pct}%", f"{p_cnt} card{'' if p_cnt == 1 else 's'}")
@@ -478,12 +481,14 @@ def generate_summary_infographic(
     return buf.getvalue()
 
 
-def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme_name: str = "water", title: str = "Selected Cards Showcase") -> bytes:
+def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme_name: str = "water", title: str = "Selected Cards Showcase", grade_metrics: dict | None = None) -> bytes:
     theme = THEMES.get(theme_name, THEMES["water"])
-    show_cards = cards[:4]
+    all_cards = cards or []
+    show_cards = all_cards[:4]
     n = max(1, len(show_cards))
+    breakdown = (grade_metrics or {}).get("grade_breakdown") or []
     W = 1280
-    H = 668
+    H = 940
     img = Image.new("RGB", (W, H), theme["bg"])
     draw = ImageDraw.Draw(img)
 
@@ -499,14 +504,15 @@ def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme
     f_val = _load_font(24, bold=True)
     f_profit = _load_font(14, bold=True)
 
-    total_cost = sum(float(c.get("acquisition_cost") or 0) + float(c.get("grading_cost") or 0) + float(c.get("shipping_cost") or 0) for c in show_cards)
-    total_val = sum(float(c.get("sold_price") if c.get("status") == "Sold" and c.get("sold_price") is not None else (c.get("market_value") or 0)) for c in show_cards)
+    total_cost = sum(float(c.get("acquisition_cost") or 0) + float(c.get("grading_cost") or 0) + float(c.get("shipping_cost") or 0) for c in all_cards)
+    total_val = sum(float(c.get("sold_price") if c.get("status") == "Sold" and c.get("sold_price") is not None else (c.get("market_value") or 0)) for c in all_cards)
     net_profit = total_val - total_cost
 
+    extra_note = f" (showing top 4)" if len(all_cards) > 4 else ""
     draw.text((38, 34), title[:44], font=f_title, fill=(248, 250, 252))
     draw.text(
         (38, 72),
-        f"{len(show_cards)} Card{'s' if len(show_cards) != 1 else ''}  •  Cost {_fmt_money(total_cost)}  •  Value {_fmt_money(total_val)}  •  Net {'+' if net_profit >= 0 else ''}{_fmt_money(net_profit)}",
+        f"{len(all_cards)} Selected Card{'s' if len(all_cards) != 1 else ''}{extra_note}  •  Cost {_fmt_money(total_cost)}  •  Value {_fmt_money(total_val)}  •  Net {'+' if net_profit >= 0 else ''}{_fmt_money(net_profit)}",
         font=f_sub,
         fill=theme["gem"],
     )
@@ -518,11 +524,10 @@ def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme
 
     pad_x = 36
     top_y = 108
-    bot_pad = 32
     gap = 18
     avail_w = W - 2 * pad_x
     cell_w = (avail_w - gap * (n - 1)) // n
-    cell_h = H - top_y - bot_pad
+    cell_h = 524
 
     for idx, c in enumerate(show_cards):
         x1 = pad_x + idx * (cell_w + gap)
@@ -562,6 +567,45 @@ def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme
             p_color = (74, 222, 128) if prof >= 0 else (248, 113, 113)
             p_txt = f"{'+' if prof >= 0 else ''}{_fmt_money(prof)}"
             draw.text((x2 - 14 - max(70, len(p_txt) * 9), div_y + 84), p_txt, font=f_profit, fill=p_color)
+
+    # Bottom Selected Cards Grade Breakdown (percentages calculated strictly from selected cards)
+    by1 = top_y + cell_h + 18
+    by2 = H - 30
+    gm_x1, gm_x2 = 36, 410
+    gb_x1, gb_x2 = 430, W - 36
+
+    gem_rate = (grade_metrics or {}).get("gem_rate", 0)
+    gem_cnt = (grade_metrics or {}).get("gem_10_count", 0)
+    graded_cnt = (grade_metrics or {}).get("graded_with_grade_count", 0)
+    _draw_round_rect(draw, (gm_x1, by1, gm_x2, by2), 16, fill=theme["bg"], outline=theme["accent"], width=2)
+    draw.text((gm_x1 + 22, by1 + 18), "SELECTED GEM RATE (10s)", font=_load_font(16, bold=True), fill=theme["accent"])
+    draw.text((gm_x1 + 22, by1 + 54), f"{gem_rate}%", font=_load_font(56, bold=True), fill=theme["gem"])
+    draw.text((gm_x1 + 22, by1 + 128), f"{gem_cnt} of {graded_cnt} graded cards hit 10", font=_load_font(16, bold=False), fill=(203, 213, 225))
+    draw.text((gm_x1 + 22, by1 + 158), f"{len(all_cards)} total cards selected", font=_load_font(15, bold=False), fill=(148, 163, 184))
+
+    _draw_round_rect(draw, (gb_x1, by1, gb_x2, by2), 16, fill=theme["bg"], outline=(51, 65, 85), width=2)
+    draw.text((gb_x1 + 22, by1 + 18), f"GRADE BREAKDOWN ({len(all_cards)} SELECTED CARDS)", font=_load_font(16, bold=True), fill=theme["accent"])
+    if breakdown:
+        f_g = _load_font(16, bold=True)
+        bar_x1 = gb_x1 + 165
+        bar_x2 = gb_x2 - 145
+        bar_w = max(120, bar_x2 - bar_x1)
+        bar_y = by1 + 54
+        max_rows = min(5, len(breakdown))
+        row_step = min(38, max(28, (by2 - bar_y - 14) // max(1, max_rows)))
+        for item in breakdown[:max_rows]:
+            g_lbl = f"{item['grade']}"[:14]
+            pct = float(item["pct"])
+            cnt = item["count"]
+            color = theme["gem"] if item.get("is_gem") else theme["accent"]
+            draw.text((gb_x1 + 22, bar_y), g_lbl, font=f_g, fill=(241, 245, 249))
+            _draw_round_rect(draw, (bar_x1, bar_y + 3, bar_x2, bar_y + 20), 8, fill=(30, 41, 59))
+            fill_w = max(10, int(bar_w * (pct / 100.0)))
+            _draw_round_rect(draw, (bar_x1, bar_y + 3, bar_x1 + fill_w, bar_y + 20), 8, fill=color)
+            draw.text((bar_x2 + 12, bar_y), f"{pct}% ({cnt})", font=f_g, fill=(203, 213, 225))
+            bar_y += row_step
+    else:
+        draw.text((gb_x1 + 22, by1 + 88), "No graded cards in selection yet.", font=_load_font(17), fill=(148, 163, 184))
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")

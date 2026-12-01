@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TCG Grading Tracker — Local Vault</title>
   <link rel="icon" type="image/x-icon" href="/static/vault.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=932" />
+  <link rel="stylesheet" href="/static/styles.css?v=9403" />
 </head>
 <body>
+  <div id="pokeball-bg-layer" aria-hidden="true"></div>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand" id="nav-home" role="button" tabindex="0">
@@ -27,7 +28,6 @@
         </div>
       </div>
       <div class="topbar-actions">
-        <button class="btn btn-secondary" id="btn-nav-auctions" title="Live eBay &amp; Fanatics Collect Auction Monitor">🔨 Auctions</button>
         <button class="btn btn-secondary" id="btn-page-help" title="Page Guide &amp; Feature Help">❓ How To</button>
         <button class="btn btn-secondary" id="btn-share-overall">📤 Share All Stats</button><span class="info-tip" id="tip-share-overall" data-tip="Generate a downloadable PNG summary of your entire grading history.">ⓘ</span>
         <button class="btn btn-secondary" id="btn-open-import">📥 Import Excel</button><span class="info-tip" data-tip="Import submissions and cards from an .xlsx workbook.">ⓘ</span>
@@ -233,6 +233,24 @@
             <input type="text" id="sub-notes" placeholder="Service tier, turnaround, etc." />
           </div>
           <div class="form-field">
+            <label for="sub-default-language">Default Card Language (Optional) <span class="info-tip" data-tip="If selected, every card imported or added during this submission creation will automatically be set to this language.">ⓘ</span></label>
+            <select id="sub-default-language">
+              <option value="">Auto-detect / Mixed</option>
+              <option value="English">English</option>
+              <option value="Japanese">Japanese</option>
+              <option value="Chinese (Traditional)">Chinese (Traditional)</option>
+              <option value="Chinese (Simplified)">Chinese (Simplified)</option>
+              <option value="Korean">Korean</option>
+              <option value="Indonesian">Indonesian</option>
+              <option value="Thai">Thai</option>
+              <option value="Spanish">Spanish</option>
+              <option value="French">French</option>
+              <option value="German">German</option>
+              <option value="Italian">Italian</option>
+              <option value="Portuguese">Portuguese</option>
+            </select>
+          </div>
+          <div class="form-field">
             <label>Preload Status <span class="info-tip" data-tip="Check this if you haven't shipped or dropped off the submission yet. Outlines the card purple on Home and defaults cards to Not Submitted.">ⓘ</span></label>
             <label class="inline-check-box">
               <input type="checkbox" id="sub-not-shipped" />
@@ -257,44 +275,50 @@
           </div>
         </form>
 
-        <div class="card-section" id="wizard-smart-import-box" style="margin-top:18px;">
+        <div class="card-section featured-photo-import-box" id="wizard-photo-import-box" style="margin-top:18px;">
           <div class="card-section-header">
-            <span class="card-section-title">⚡ Unified Submission Import (CSV, TXT, PDF, Excel, Word, or Screenshot) <span class="info-tip" data-tip="One drop-in importer for PSA Order CSVs, PSA Submission Form PDFs (auto-splits grading/shipping & deduplicates Copy #1/#2), Fanatics CSVs, GameStop/BGS copied text or printed PDFs, Excel/Word cert lists, or submission screenshots (OCR). Filenames are ignored.">ⓘ</span></span>
+            <span class="card-section-title">📸 Batch Photo Import (Front &amp; Back Cards + OCR) <span class="featured-badge">✨ FEATURED</span> <span class="info-tip" data-tip="Drop phone/camera photos in sequential order without renaming! Pairs every 2 photos (Front + Back) into a card—or switch to Front-Only mode—and runs OCR to auto-fill Card Name & Card #.">ⓘ</span></span>
           </div>
           <p class="muted" style="margin-top:0;font-size:13px;">
-            Upload any supported file (<code>.csv</code>, <code>.txt</code>, <code>.pdf</code>, <code>.xlsx</code>, <code>.docx</code>, or <code>.png/.jpg/.webp</code> screenshot) to create this submission and populate all cards automatically.
+            Select or drag &amp; drop <strong>Front first, then Back</strong> for each card (or drop Front-Only photos—unpaired fronts automatically become separate cards!). Auto-detects Front vs Back and runs OCR for Card Name &amp; #.
           </p>
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-            <input type="file" id="wiz-cert-doc-file" accept=".csv,.txt,.tsv,.pdf,.xlsx,.docx,.png,.jpg,.jpeg,.webp" />
-            <button type="button" class="btn btn-secondary" id="btn-wiz-create-from-certs">⚡ Import &amp; Create Submission</button>
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
-              <input type="checkbox" id="wiz-auto-pull-certs" style="width:15px;height:15px;" />
-              <span>Pull slab scans now (headless / background) <span class="info-tip" data-tip="Leave unchecked for instant import when your file already has card names (PSA CSV, Fanatics CSV, GameStop/BGS). Check to pull slab images immediately with a Cancel option.">ⓘ</span></span>
-            </label>
+          <div class="dropzone featured-photo-dropzone" id="wiz-photo-dropzone" data-input="wiz-photo-files">
+            <div class="dropzone-hint" id="wiz-photo-drop-hint">📷 Drag &amp; drop front/back card photos here (sequential order), or click to select multiple</div>
+            <input type="file" id="wiz-photo-files" accept="image/*" multiple />
+          </div>
+          <div id="wiz-photo-preview-grid" class="wiz-photo-preview-grid" style="display:none;"></div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <select id="wiz-photo-pair-mode" style="font-size:13px;padding:6px 10px;">
+                <option value="pair">Smart Pair Mode: Front + Back (auto-detects Front-Only cards)</option>
+                <option value="front_only">Front-Only Mode: 1 photo = 1 card</option>
+              </select>
+              <span id="wiz-photo-queue-summary" class="muted" style="font-size:12.5px;">No photos queued yet</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-wiz-clear-photos" style="display:none;">🗑️ Clear</button>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-wiz-import-photos" disabled>📸 Import Photos &amp; Scan Cards</button>
           </div>
         </div>
 
-        <div class="card-section" id="wizard-ebay-box" style="margin-top:14px;border-color:rgba(0,100,210,0.45);background:linear-gradient(135deg, rgba(229,50,56,0.05), rgba(0,100,210,0.06));">
+        <div class="card-section" id="wizard-unified-import-box" style="margin-top:18px;">
           <div class="card-section-header">
-            <span class="card-section-title" style="display:inline-flex;align-items:center;gap:10px;">
-              <svg width="62" height="24" viewBox="0 0 120 46" aria-label="eBay" style="vertical-align:middle;">
-                <text x="2" y="34" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="36" letter-spacing="-2">
-                  <tspan fill="#e53238">e</tspan><tspan fill="#0064d2">b</tspan><tspan fill="#f5af02">a</tspan><tspan fill="#86b817">y</tspan>
-                </text>
-              </svg>
-              <span>Sales &amp; Bookkeeping Import (No Grader Required)</span>
-              <span class="info-tip" data-tip="Completely separate from grading submissions. Upload an eBay Paid & Shipped CSV to match Sold cards and export a zero-PII bookkeeping CSV for taxes.">ⓘ</span>
-            </span>
+            <span class="card-section-title">⚡ Unified File Import (Submissions &amp; eBay Sales) <span class="info-tip" data-tip="Drag & drop ANY supported file: PSA Submission Form PDFs, PSA/Fanatics CSVs, GameStop/BGS PDFs or text, Excel/Word cert lists, screenshots, or eBay Paid & Shipped CSVs (no grader required for eBay!).">ⓘ</span></span>
           </div>
           <p class="muted" style="margin-top:0;font-size:13px;">
-            Upload an eBay <strong>Paid &amp; Shipped</strong> CSV report without selecting a grading company. All buyer personal info is stripped; matched vault cards are marked <strong>Sold</strong>.
+            Drag &amp; drop or choose any file (<code>.pdf</code>, <code>.csv</code>, <code>.txt</code>, <code>.xlsx</code>, <code>.docx</code>, or screenshot). Automatically detects <strong>eBay Sales CSVs</strong> vs <strong>Grading Submissions</strong>.
           </p>
-          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-            <input type="file" id="wiz-ebay-csv-file" accept=".csv,text/csv" />
-            <button type="button" class="btn btn-secondary" id="btn-wiz-ebay-import">🧾 Import eBay Sales</button>
+          <div class="dropzone" id="wiz-unified-dropzone" data-input="wiz-cert-doc-file" style="padding:18px;margin-bottom:10px;">
+            <div class="dropzone-hint" id="wiz-unified-drop-hint">📂 Drag &amp; drop a submission file or eBay Paid &amp; Shipped CSV here, or click to browse</div>
+            <input type="file" id="wiz-cert-doc-file" accept=".csv,.txt,.tsv,.pdf,.xlsx,.docx,.png,.jpg,.jpeg,.webp" />
+          </div>
+          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" id="btn-wiz-create-from-certs">⚡ Import &amp; Auto-Detect</button>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+              <input type="checkbox" id="wiz-auto-pull-certs" style="width:15px;height:15px;" />
+              <span>Pull slab scans now (headless / background) <span class="info-tip" data-tip="Leave unchecked for instant import when your file already has card names (PSA CSV, PSA Form PDF, Fanatics CSV, GameStop/BGS). Check to pull slab images immediately with a Cancel option.">ⓘ</span></span>
+            </label>
             <button type="button" class="btn btn-secondary" id="btn-wiz-ebay-bookkeeping" style="display:none;">📥 Download Clean Bookkeeping CSV</button>
           </div>
-          <div id="wiz-ebay-summary" style="display:none;margin-top:10px;font-size:13px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);"></div>
         </div>
 
         <!-- Step 2: Add Cards to Submission -->
@@ -444,7 +468,7 @@
               <option value="Partially Graded">Partially Graded</option>
               <option value="Completed">Completed</option>
             </select>
-            <button class="btn btn-primary" id="btn-sub-add-card">+ Add Card to Sub</button>
+            <button class="btn btn-add-card-hero" id="btn-sub-add-card">＋ Add Card to Sub</button>
             <button class="btn btn-danger" id="btn-sub-delete">Delete Sub</button>
           </div>
           </div>
@@ -455,7 +479,11 @@
         <div class="grade-breakdown-panel" id="detail-grade-breakdown" style="display:none;"></div>
 
         <div class="sub-search-bar sub-tools-row">
-          <input type="search" id="sub-card-search" placeholder="🔍 Search cards (name, set, #, grade, cert, status)..." />
+          <input type="search" id="sub-card-search" placeholder="🔍 Search cards (name, set, #, language, grade, cert, status)..." />
+          <div class="multi-lang-dropdown" id="sub-lang-dropdown">
+            <button type="button" class="sub-sort-select multi-lang-btn" id="sub-lang-btn" title="Filter by one or more languages">🌐 All Languages ▾</button>
+            <div class="multi-lang-menu" id="sub-lang-menu" style="display:none;"></div>
+          </div>
           <select id="sub-card-sort" class="sub-sort-select" title="Sort cards">
             <option value="default">Sort: Order Added</option>
             <option value="grade_desc">Sort: Highest Grade</option>
@@ -484,30 +512,36 @@
           <button type="button" class="filter-pill" data-filter="no_scan">Missing Scan</button>
         </div>
         <div class="filter-pills-row" id="sub-grade-pills" style="display:none;"></div>
-        <div class="sub-bulk-bar" id="sub-bulk-bar" style="display:none;">
-          <div style="display:flex;align-items:center;gap:10px;">
+        <div class="sub-bulk-bar" id="sub-bulk-bar" style="display:none;flex-direction:column;align-items:stretch;gap:10px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap;">
             <span id="sub-bulk-count" style="font-weight:700;">0 selected</span>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-select-all">Select All</button>
+            <div style="display:flex;align-items:center;gap:8px;margin-left:auto;">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-select-all">Select All</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-deselect-all">Deselect All</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-clear">Done</button>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <select id="bulk-status-select" class="inline-select" style="font-size:12px;padding:4px 8px;">
-              <option value="Not Submitted">Not Submitted</option>
-              <option value="In Grading">In Grading</option>
-              <option value="Unsold">Unsold</option>
-              <option value="Hold">Hold</option>
-              <option value="Listed">Listed</option>
-            </select>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-status">🔄 Set Status</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;width:100%;">
+            <div class="bulk-status-group" title="Choose a status, then click Set Status to apply to all selected cards">
+              <select id="bulk-status-select" class="inline-select" style="font-size:12px;padding:4px 8px;">
+                <option value="Not Submitted">Not Submitted</option>
+                <option value="In Grading">In Grading</option>
+                <option value="Unsold">Unsold</option>
+                <option value="Hold">Hold</option>
+                <option value="Listed">Listed</option>
+              </select>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-status">🔄 Set Status</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-scan-images" title="Scan front photos of selected cards for Name &amp; Number">📷 Scan Photos</button><span class="info-tip" data-tip="Runs offline OCR on the front photo of each selected card to auto-fill Card Name and Card #.">ⓘ</span>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-pull-value">💲 Pull Value</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-open-pc">📈 PriceCharting</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-open-fanatics">🔗 Fanatics / Listing</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-open-fanatics">🔗 Fanatics / Listing</button><span class="info-tip" data-tip="Opens the saved Fanatics or listing URL in your browser for each selected card that has one.">ⓘ</span>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-edit">✏️ Bulk Edit</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-duplicate">📋 Duplicate Selected</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-showcase">🎥 Stream Showcase</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-share-graphic">📤 Share Graphic</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-move">📦 Move Selected</button>
             <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-delete">🗑️ Delete Selected</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-clear">Done</button>
           </div>
         </div>
         <div class="cards-list" id="detail-cards-list"></div>
@@ -525,7 +559,11 @@
           <button class="btn btn-ghost btn-sm" id="btn-all-cards-back">← Home</button>
         </div>
         <div class="sub-search-bar sub-tools-row">
-          <input type="search" id="all-cards-search" placeholder="🔍 Search all cards (name, set, #, grade, cert, submission, status)..." />
+          <input type="search" id="all-cards-search" placeholder="🔍 Search all cards (name, set, #, language, grade, cert, status)..." />
+          <div class="multi-lang-dropdown" id="all-cards-lang-dropdown">
+            <button type="button" class="sub-sort-select multi-lang-btn" id="all-cards-lang-btn" title="Filter by one or more languages">🌐 All Languages ▾</button>
+            <div class="multi-lang-menu" id="all-cards-lang-menu" style="display:none;"></div>
+          </div>
           <select id="all-cards-company" class="sub-sort-select">
             <option value="ALL">All Graders</option>
             <option value="PSA">PSA</option>
@@ -548,218 +586,280 @@
     </section>
 
 
-    <!-- LIVE AUCTION MONITOR VIEW (eBay & Fanatics Collect) -->
-    <section id="view-auctions" class="view">
-      <div class="auction-summary-bar" id="auction-summary-bar">
-        <div class="auction-summary-left">
-          <div style="font-size:20px;font-weight:900;letter-spacing:0.3px;">🔨 LIVE AUCTIONS</div>
-          <div class="muted" id="auc-count-sub" style="font-size:12.5px;">0 listings tracked</div>
-        </div>
-        <div class="auction-summary-kpis">
-          <div class="auc-kpi-box">
-            <div class="auc-kpi-lbl">TOTAL COST</div>
-            <div class="auc-kpi-val" id="auc-total-cost" style="color:#f87171;">$0.00</div>
-          </div>
-          <div class="auc-kpi-arrow">→</div>
-          <div class="auc-kpi-box auc-kpi-highlight">
-            <div class="auc-kpi-lbl">COMBINED BIDS</div>
-            <div class="auc-kpi-val" id="auc-combined-bids" style="color:var(--green,#10b981);">$0.00</div>
-          </div>
-          <div class="auc-kpi-box">
-            <div class="auc-kpi-lbl">SOLD / ENDED</div>
-            <div class="auc-kpi-val" id="auc-sold-summary">0 • $0.00</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="panel" style="margin-bottom:14px;padding:12px 16px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-open-add-auctions">➕ Add Auction Link(s)</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-all-auctions">🔄 Refresh All</button>
-            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-all-auctions">🗑️ Clear All</button>
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;">
-              <input type="checkbox" id="auc-auto-refresh-cb" checked />
-              <span>Auto-refresh (60s) <span id="auc-refresh-timer" class="muted"></span></span>
-            </label>
-          </div>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;">
-              <span>Card Size:</span>
-              <input type="range" id="auc-card-size-slider" min="260" max="480" value="320" style="width:110px;" />
-            </label>
-            <a class="btn btn-secondary btn-sm" id="btn-download-auctions-html" href="/api/auctions/export-html" download="auction_monitor_report.html">📥 Download Report (HTML + Photos)</a>
-          </div>
-        </div>
-      </div>
-
-      <div class="auctions-workspace" id="auctions-workspace">
-        <div class="auctions-grid" id="auctions-grid"></div>
-      </div>
-    </section>
 
     <!-- CARD DETAIL / EDIT VIEW -->
     <section id="view-card" class="view">
-      <div class="panel">
-        <div class="panel-header">
-          <div>
-            <h2 id="card-detail-heading" style="margin:0;">Edit Card</h2>
-          </div>
-          <div class="btn-group" style="flex-wrap:wrap;margin-left:auto;">
-            <div class="move-sub-group" style="display:flex;align-items:center;gap:6px;">
-              <select id="move-card-sub-select" class="inline-select" title="Move card to another submission"></select>
-              <button type="button" class="btn btn-secondary btn-sm" id="btn-move-card">Move</button>
-            </div>
-            <button class="btn btn-secondary" id="btn-card-showcase">🎥 Stream View</button>
-            <button class="btn btn-secondary" id="btn-share-card">📤 Share Card Stats</button>
-            <button class="btn btn-danger" id="btn-card-delete">Delete Card</button>
-            <button class="btn btn-ghost" id="btn-card-back">← Back to Submission</button>
-          </div>
-        </div>
-
-        <!-- Images Comparison Row: Submitted Raw Photos vs Graded Cert Scans -->
-        <div class="images-compare-grid">
-          <div class="image-group">
-            <div class="image-group-header">
-              <h3>Submitted Raw Photos <span class="muted">(Drop 1 or both—auto-sorted)</span></h3>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-swap-raw" style="display:none;" title="Swap Raw Front &amp; Back">⇄ Swap Front/Back</button>
-            </div>
-            <div class="photo-pair">
-              <div class="photo-slot slab-slot drop-slot" id="slot-raw-front" data-side="raw_front">
-                <span class="photo-tag">Raw Front</span>
-                <img id="img-raw-front" alt="Raw Front" />
-                <div class="photo-empty" id="empty-raw-front">No front photo<br><small>Drop 1 or both raw photos here</small></div>
-                <div class="slot-actions" id="actions-raw-front">
-                  <button type="button" class="btn-slot-link" data-side="raw_front" data-action="open-file">🖼 Open</button>
-                  <button type="button" class="btn-slot-link" data-side="raw_front" data-action="open-folder">📂 Folder</button>
-                </div>
+      <div class="panel card-detail-panel">
+        <form id="edit-card-form" class="card-detail-form">
+          <!-- Top Hero Header: Inline-Editable Card Identity (Left) + Consolidated Actions (Right) -->
+          <div class="card-hero-header">
+            <div class="card-hero-identity">
+              <div class="card-hero-breadcrumb">
+                <span id="card-detail-sub-pill" class="pill muted">—</span>
+                <span id="card-detail-heading" class="sr-only">Edit Card</span>
               </div>
-              <div class="photo-slot slab-slot drop-slot" id="slot-raw-back" data-side="raw_back">
-                <span class="photo-tag">Raw Back</span>
-                <img id="img-raw-back" alt="Raw Back" />
-                <div class="photo-empty" id="empty-raw-back">No back photo<br><small>Drop 1 or both raw photos here</small></div>
-                <div class="slot-actions" id="actions-raw-back">
-                  <button type="button" class="btn-slot-link" data-side="raw_back" data-action="open-file">🖼 Open</button>
-                  <button type="button" class="btn-slot-link" data-side="raw_back" data-action="open-folder">📂 Folder</button>
-                </div>
+              <div class="card-inline-title-wrap">
+                <input type="text" id="edit-card-name" class="card-inline-title" required placeholder="Card Name *" title="Click to edit Card Name inline" />
+                <button type="button" class="btn-copy-card-name" id="btn-copy-card-name" title="Copy card name to clipboard">📋 Copy</button>
               </div>
-            </div>
-          </div>
-
-          <div class="image-group">
-            <div class="image-group-header">
-              <h3>Graded Slab Scans <span class="muted">(Drag &amp; drop or click &amp; Ctrl+V)</span></h3>
-            </div>
-            <div class="photo-pair">
-              <div class="photo-slot slab-slot paste-target drop-slot" id="slot-cert-front" tabindex="0" data-side="cert_front">
-                <span class="photo-tag">Cert Front</span>
-                <img id="img-cert-front" alt="Cert Front" />
-                <div class="photo-empty" id="empty-cert-front">No cert scan yet<br><small>Drag from cert site, drop file, or Ctrl+V</small></div>
-                <div class="slot-actions" id="actions-cert-front">
-                  <button type="button" class="btn-slot-link" data-side="cert_front" data-action="open-file">🖼 Open</button>
-                  <button type="button" class="btn-slot-link" data-side="cert_front" data-action="open-folder">📂 Folder</button>
-                </div>
-              </div>
-              <div class="photo-slot slab-slot paste-target drop-slot" id="slot-cert-back" tabindex="0" data-side="cert_back">
-                <span class="photo-tag">Cert Back</span>
-                <img id="img-cert-back" alt="Cert Back" />
-                <div class="photo-empty" id="empty-cert-back">No cert scan yet<br><small>Drag from cert site, drop file, or Ctrl+V</small></div>
-                <div class="slot-actions" id="actions-cert-back">
-                  <button type="button" class="btn-slot-link" data-side="cert_back" data-action="open-file">🖼 Open</button>
-                  <button type="button" class="btn-slot-link" data-side="cert_back" data-action="open-folder">📂 Folder</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Edit Card Form organized into clean, compact Section Cards -->
-        <form id="edit-card-form" class="card-sections-stack">
-
-          <!-- Section 1: Cert Puller & Official Grade Results -->
-          <div class="card-section">
-            <div class="card-section-header">
-              <span class="card-section-title">🏅 Cert Verification &amp; Official Grade Results</span>
-              <span id="cert-fetch-status" class="muted" style="font-size:12px;"></span>
-            </div>
-            <div class="compact-grid compact-grid-5">
-              <div class="form-field">
-                <label for="edit-cert-number">Cert Number <span class="info-tip" data-tip="Official PSA, CGC, or Beckett certification number.">ⓘ</span></label>
-                <input type="text" id="edit-cert-number" placeholder="PSA / CGC / BGS #" />
-              </div>
-              <div class="form-field">
-                <label for="edit-actual-grade">Actual Grade <span class="info-tip" data-tip="Final numeric or Pristine/Black Label grade (supports .5 decimals).">ⓘ</span></label>
-                <input type="text" id="edit-actual-grade" placeholder="e.g., 10, Pristine 10" />
-              </div>
-              <div class="form-field">
-                <label for="edit-actual-subgrades">Actual Subgrades <span class="info-tip" data-tip="Optional subgrades (e.g. BGS C:9.5 E:10 Ct:9.5 S:10).">ⓘ</span></label>
-                <input type="text" id="edit-actual-subgrades" placeholder="C:9.5 E:10 Ct:9.5 S:10" />
-              </div>
-              <div class="form-field">
-                <label for="edit-curated-date">Curated Date <span class="info-tip" data-tip="Date curated/vaulted (auto-filled from Fanatics CSV).">ⓘ</span></label>
-                <input type="text" id="edit-curated-date" placeholder="YYYY-MM-DD" />
-              </div>
-              <div class="form-field">
-                <label for="edit-status">Status <span class="info-tip" data-tip="Not Submitted (preloaded), In Grading, Unsold (after grading), Hold (PC/long-term), Listed, or Sold (requires Sold Price).">ⓘ</span></label>
-                <select id="edit-status">
-                  <option value="Not Submitted">Not Submitted</option>
-                  <option value="In Grading">In Grading</option>
-                  <option value="Unsold">Unsold</option>
-                  <option value="Hold">Hold (PC / Long-Term)</option>
-                  <option value="Listed">Listed</option>
-                  <option value="Sold">Sold</option>
+              <div class="card-inline-meta-row">
+                <span class="meta-prefix">#</span><input type="text" id="edit-card-number" class="card-inline-meta-input card-inline-short" placeholder="Card #" title="Click to edit Card #" />
+                <span class="meta-dot">•</span>
+                <input type="text" id="edit-card-year" class="card-inline-meta-input card-inline-year" placeholder="Year" title="Click to edit Year" />
+                <span class="meta-dot">•</span>
+                <select id="edit-card-language" class="card-inline-meta-input" title="Card Language" style="min-width:98px;">
+                  <option value="">Language...</option>
+                  <option value="English">English</option>
+                  <option value="Japanese">Japanese</option>
+                  <option value="Chinese (Traditional)">Chinese (Traditional)</option>
+                  <option value="Chinese (Simplified)">Chinese (Simplified)</option>
+                  <option value="Korean">Korean</option>
+                  <option value="Indonesian">Indonesian</option>
+                  <option value="Thai">Thai</option>
+                  <option value="Spanish">Spanish</option>
+                  <option value="French">French</option>
+                  <option value="German">German</option>
+                  <option value="Italian">Italian</option>
+                  <option value="Portuguese">Portuguese</option>
                 </select>
+                <span class="inline-edit-hint">✏️ Click any field to edit inline</span>
+              </div>
+              <div class="card-inline-set-row">
+                <input type="text" id="edit-set-name" class="card-inline-meta-input card-inline-set-input" placeholder="Set Name (click to edit)" title="Click to edit Set Name" />
               </div>
             </div>
-            <div class="section-toolbar">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-pull-cert">Pull Cert Scans</button><span class="info-tip" data-tip="Fetch official slab photos and card details from PSA, CGC, or Beckett.">ⓘ</span>
-              <a id="link-official-cert" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Open Official Cert ↗</a>
-              <a id="link-psa-zip" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">📦 PSA Images Zip ↗</a>
-              <button type="button" class="btn btn-ghost btn-sm" id="btn-undo-autofill" style="display:none;" title="Revert last auto-filled cert/market data">↩ Undo Auto-Fill</button>
-            </div>
-          </div>
 
-          <!-- Section 2: Card Identity & Marketplace Link -->
-          <div class="card-section">
-            <div class="card-section-header">
-              <span class="card-section-title">🃏 Card Identity &amp; Graded Link</span>
-            </div>
-            <div class="compact-grid compact-grid-card-id">
-              <div class="form-field">
-                <label for="edit-card-name">Card Name *</label>
-                <input type="text" id="edit-card-name" required />
+            <div class="card-hero-actions">
+              <div class="card-actions-back-row">
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-card-back">← Back to Submission</button>
               </div>
-              <div class="form-field">
-                <label for="edit-set-name">Set Name</label>
-                <input type="text" id="edit-set-name" placeholder="Auto or manual" />
+              <div class="card-actions-top-row">
+                <div class="move-sub-group">
+                  <select id="move-card-sub-select" class="inline-select" title="Move card to another submission"></select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-move-card">Move</button>
+                </div>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-card-showcase">🎥 Stream View</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-share-card">📤 Share Card</button>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-card-delete">🗑️ Delete Card</button>
+                <button type="submit" class="btn btn-primary btn-sm" id="btn-save-card-top">💾 Save Changes</button>
               </div>
-              <div class="form-field">
-                <label for="edit-card-year">Year</label>
-                <input type="text" id="edit-card-year" placeholder="2023" />
-              </div>
-              <div class="form-field">
-                <label for="edit-card-number">Card #</label>
-                <input type="text" id="edit-card-number" placeholder="199" />
-              </div>
-            </div>
-            <div class="form-field" style="margin-top:10px;">
-              <label for="edit-fanatics-url">Graded Card / Marketplace Link (Fanatics, PSA, CGC, Beckett, eBay)</label>
-              <div class="input-with-link">
-                <input type="url" id="edit-fanatics-url" placeholder="https://..." />
-                <button type="button" class="btn btn-primary btn-sm" id="btn-pull-from-link" title="Pull cert #, grade, scans &amp; card details from link">🔗 Pull from Link</button><span class="info-tip" data-tip="Read card name, cert #, grade, and slab photos from the pasted marketplace/cert URL.">ⓘ</span>
-                <button type="button" class="btn btn-ghost btn-sm" id="btn-site-login" title="Open local browser to log into Fanatics Collect">🔑 Site Login</button><span class="info-tip" data-tip="Opens the local Vault browser so you can sign into Fanatics Collect or pass Cloudflare once.">ⓘ</span>
+              <div class="card-actions-pull-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-pull-cert">🏅 Pull Cert Scans &amp; Info</button><span class="info-tip" data-tip="Fetch official slab photos and card details from PSA, CGC, or Beckett.">ⓘ</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-scan-card-image" title="Scan card photo to extract Card Name &amp; Number">📷 Scan Card Photo</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-pull-value">💲 Pull Market Value</button><span class="info-tip" data-tip="Pull Raw Value from TCGplayer and Graded Value from eBay Sold Comps (with PriceCharting fallback).">ⓘ</span>
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-pull-from-link" title="Import card details &amp; photos from the URL below">🔗 Import from URL</button><span class="info-tip" data-tip="Read card name, cert #, grade, and slab photos from the pasted Fanatics/PSA/CGC/BGS/eBay URL.">ⓘ</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-site-login" title="Open local browser to log into Fanatics Collect">🔑 Vault Browser Login</button><span class="info-tip" data-tip="Opens the local Vault browser so you can sign into Fanatics Collect or pass Cloudflare once.">ⓘ</span>
                 <a id="link-fanatics" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Open Link ↗</a>
               </div>
+              <div class="card-actions-link-input">
+                <input type="url" id="edit-fanatics-url" placeholder="Paste Fanatics, PSA, CGC, Beckett, or eBay URL..." />
+              </div>
             </div>
           </div>
 
-          <!-- Section 3: Two-Column Split — Costs & Predicted Subgrades -->
-          <div class="card-sections-two-col">
-            <div class="card-section">
-              <div class="card-section-header">
-                <span class="card-section-title">💵 Card Costs</span>
-                <span class="pill" id="edit-total-cost-display">Total: $0.00</span>
+          <!-- 3-Column Main Functional Data -->
+          <div class="card-main-3col">
+            <!-- Column 1: Large Main Photo + Stacked Right Thumbnail Column -->
+            <div class="card-section card-col-photos">
+              <div class="card-photos-split">
+                <div class="card-main-stage" id="card-main-stage" title="Click image for 3D Spin / Zoom Lightbox">
+                  <span class="photo-tag" id="card-main-stage-label">Cert Front</span>
+                  <img id="card-main-stage-img" alt="Selected Card Photo" />
+                  <div class="photo-empty" id="card-main-stage-empty">No card photo yet<br><small>Drop, paste (Ctrl+V) on a slot, or pull cert scans</small></div>
+                  <div class="slot-actions" id="card-main-stage-actions">
+                    <button type="button" class="btn-slot-link" id="btn-main-open-file">🖼 Open</button>
+                    <button type="button" class="btn-slot-link" id="btn-main-open-folder">📂 Folder</button>
+                    <button type="button" class="btn-slot-link" id="btn-main-lightbox">🔍 3D Spin</button>
+                  </div>
+                </div>
+
+                <div class="card-thumb-sidebar">
+                  <div class="card-thumb-strip">
+                    <div class="photo-slot slab-slot paste-target drop-slot active-thumb" id="slot-cert-front" tabindex="0" data-side="cert_front">
+                      <span class="photo-tag">Cert Front</span>
+                      <img id="img-cert-front" alt="Cert Front" />
+                      <div class="photo-empty" id="empty-cert-front">Cert<br>Front</div>
+                      <div class="slot-actions" id="actions-cert-front">
+                        <button type="button" class="btn-slot-link" data-side="cert_front" data-action="open-file">🖼</button>
+                        <button type="button" class="btn-slot-link" data-side="cert_front" data-action="open-folder">📂</button>
+                      </div>
+                    </div>
+                    <div class="photo-slot slab-slot paste-target drop-slot" id="slot-cert-back" tabindex="0" data-side="cert_back">
+                      <span class="photo-tag">Cert Back</span>
+                      <img id="img-cert-back" alt="Cert Back" />
+                      <div class="photo-empty" id="empty-cert-back">Cert<br>Back</div>
+                      <div class="slot-actions" id="actions-cert-back">
+                        <button type="button" class="btn-slot-link" data-side="cert_back" data-action="open-file">🖼</button>
+                        <button type="button" class="btn-slot-link" data-side="cert_back" data-action="open-folder">📂</button>
+                      </div>
+                    </div>
+                    <div class="photo-slot slab-slot drop-slot" id="slot-raw-front" data-side="raw_front">
+                      <span class="photo-tag">Raw Front</span>
+                      <img id="img-raw-front" alt="Raw Front" />
+                      <div class="photo-empty" id="empty-raw-front">Raw<br>Front</div>
+                      <div class="slot-actions" id="actions-raw-front">
+                        <button type="button" class="btn-slot-link" data-side="raw_front" data-action="open-file">🖼</button>
+                        <button type="button" class="btn-slot-link" data-side="raw_front" data-action="open-folder">📂</button>
+                      </div>
+                    </div>
+                    <div class="photo-slot slab-slot drop-slot" id="slot-raw-back" data-side="raw_back">
+                      <span class="photo-tag">Raw Back</span>
+                      <img id="img-raw-back" alt="Raw Back" />
+                      <div class="photo-empty" id="empty-raw-back">Raw<br>Back</div>
+                      <div class="slot-actions" id="actions-raw-back">
+                        <button type="button" class="btn-slot-link" data-side="raw_back" data-action="open-file">🖼</button>
+                        <button type="button" class="btn-slot-link" data-side="raw_back" data-action="open-folder">📂</button>
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-swap-raw" style="display:none;width:100%;padding:4px 6px;font-size:11px;margin-top:6px;" title="Swap Raw Front &amp; Back">⇄ Swap Raw</button>
+                </div>
               </div>
+            </div>
+
+            <!-- Column 2: Inline-Editable Cert Verification, Clickable Status Pills, Predictions & Notes -->
+            <div class="card-section card-col-cert">
+              <div class="card-section-header">
+                <span class="card-section-title">🏅 Cert Verification &amp; Grade</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <a id="link-official-cert" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;padding:3px 8px;font-size:11px;">Official Cert ↗</a>
+                  <a id="link-psa-zip" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;padding:3px 8px;font-size:11px;">📦 Zip ↗</a>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-undo-autofill" style="display:none;padding:3px 8px;font-size:11px;" title="Revert last auto-filled cert/market data">↩ Undo</button>
+                </div>
+              </div>
+              <div id="cert-fetch-status" class="muted" style="font-size:12px;min-height:14px;margin-bottom:4px;"></div>
+
+              <div class="cert-list-fields">
+                <div class="cert-list-row">
+                  <label for="edit-cert-number">Cert Number <span class="info-tip" data-tip="Official PSA, CGC, or Beckett certification number.">ⓘ</span></label>
+                  <input type="text" id="edit-cert-number" class="cert-inline-input" placeholder="Click to enter PSA / CGC / BGS #" />
+                </div>
+                <div class="cert-predictions-box" style="margin-top:4px;padding-top:8px;">
+                  <div class="cert-predictions-title">🏆 Official Grade &amp; Subgrades <span class="info-tip" data-tip="Auto-filled from Cert Scans when available (including BGS subgrades).">ⓘ</span></div>
+                  <input type="hidden" id="edit-actual-subgrades" />
+                  <div class="compact-grid compact-grid-5">
+                    <div class="form-field">
+                      <label for="edit-actual-grade">Overall</label>
+                      <input type="text" id="edit-actual-grade" class="cert-inline-input cert-subgrid-input" placeholder="10" />
+                    </div>
+                    <div class="form-field">
+                      <label for="edit-actual-corners">Corners</label>
+                      <input type="number" step="0.5" min="1" max="10" id="edit-actual-corners" class="cert-inline-input cert-subgrid-input" placeholder="9.5" />
+                    </div>
+                    <div class="form-field">
+                      <label for="edit-actual-edges">Edges</label>
+                      <input type="number" step="0.5" min="1" max="10" id="edit-actual-edges" class="cert-inline-input cert-subgrid-input" placeholder="9.5" />
+                    </div>
+                    <div class="form-field">
+                      <label for="edit-actual-centering">Center</label>
+                      <input type="number" step="0.5" min="1" max="10" id="edit-actual-centering" class="cert-inline-input cert-subgrid-input" placeholder="9.5" />
+                    </div>
+                    <div class="form-field">
+                      <label for="edit-actual-surface">Surface</label>
+                      <input type="number" step="0.5" min="1" max="10" id="edit-actual-surface" class="cert-inline-input cert-subgrid-input" placeholder="9.5" />
+                    </div>
+                  </div>
+                </div>
+                <div class="cert-list-row">
+                  <label for="edit-curated-date">Curated Date <span class="info-tip" data-tip="Auto-formats any date into YYYY-MM-DD, or click 📅 to pick from a calendar.">ⓘ</span></label>
+                  <div class="curated-date-inline-wrap">
+                    <input type="text" id="edit-curated-date" class="cert-inline-input" placeholder="YYYY-MM-DD" />
+                    <button type="button" class="btn-cal-inline" id="btn-curated-date-cal" title="Pick date from calendar">📅</button>
+                    <input type="date" id="edit-curated-date-picker" class="sr-date-picker" tabindex="-1" aria-hidden="true" />
+                  </div>
+                </div>
+                <div class="cert-status-block">
+                  <label>Status <span class="info-tip" data-tip="Click any status icon to update this card immediately.">ⓘ</span></label>
+                  <input type="hidden" id="edit-status" value="In Grading" />
+                  <div class="status-icon-group" id="card-status-pills">
+                    <button type="button" class="status-pill-btn" data-status="Not Submitted" title="Not Submitted">📦 Not Sub</button>
+                    <button type="button" class="status-pill-btn" data-status="In Grading" title="In Grading">⏳ Grading</button>
+                    <button type="button" class="status-pill-btn" data-status="Unsold" title="Unsold">🏷️ Unsold</button>
+                    <button type="button" class="status-pill-btn" data-status="Hold" title="Hold (PC / Long-Term)">💎 Hold</button>
+                    <button type="button" class="status-pill-btn" data-status="Listed" title="Listed">📢 Listed</button>
+                    <button type="button" class="status-pill-btn" data-status="Sold" title="Sold">💰 Sold</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="cert-predictions-box">
+                <div class="cert-predictions-title">🔍 Grade Predictions (1.0 – 10.0) <span class="info-tip" data-tip="Your pre-grading estimates for overall grade and subgrades.">ⓘ</span></div>
+                <div class="compact-grid compact-grid-5">
+                  <div class="form-field">
+                    <label for="edit-pred-overall">Overall</label>
+                    <input type="text" id="edit-pred-overall" placeholder="10" />
+                  </div>
+                  <div class="form-field">
+                    <label for="edit-pred-corners">Corners</label>
+                    <input type="number" step="0.5" min="1" max="10" id="edit-pred-corners" placeholder="9.5" />
+                  </div>
+                  <div class="form-field">
+                    <label for="edit-pred-edges">Edges</label>
+                    <input type="number" step="0.5" min="1" max="10" id="edit-pred-edges" placeholder="9.5" />
+                  </div>
+                  <div class="form-field">
+                    <label for="edit-pred-centering">Center</label>
+                    <input type="number" step="0.5" min="1" max="10" id="edit-pred-centering" placeholder="9.5" />
+                  </div>
+                  <div class="form-field">
+                    <label for="edit-pred-surface">Surface</label>
+                    <input type="number" step="0.5" min="1" max="10" id="edit-pred-surface" placeholder="9.5" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="cert-notes-box">
+                <div class="cert-predictions-title">📝 Card Notes</div>
+                <div class="form-field" style="margin:0;">
+                  <textarea id="edit-notes" rows="3" placeholder="Condition notes, print lines, centering, etc."></textarea>
+                </div>
+              </div>
+            </div>
+
+            <!-- Column 3: Combined Valuation, Net Profit Split, Raw Value, Costs & Manual Pricing Link -->
+            <div class="card-section card-col-valuation">
+              <div class="card-section-header">
+                <span class="card-section-title">💎 Valuation, Costs &amp; Profit</span>
+                <span class="pill" id="edit-total-cost-display">Total Cost: $0.00</span>
+              </div>
+
+              <!-- Split Hero Row: Current Graded Value (Left) | Net Profit (Right) -->
+              <div class="valuation-hero-split">
+                <div class="valuation-hero-box">
+                  <div class="valuation-hero-top">
+                    <span class="valuation-hero-kicker" id="card-hero-value-kicker">CURRENT GRADED VALUE</span>
+                  </div>
+                  <div class="valuation-hero-amount" id="card-hero-value-display">—</div>
+                  <div class="valuation-raw-line" id="card-hero-raw-line" style="display:none;">Raw Value: <strong id="card-hero-raw-display">—</strong></div>
+                  <div class="computed-box compact-computed" id="edit-unrealized-display">—</div>
+                </div>
+
+                <div class="valuation-hero-box valuation-profit-box">
+                  <div class="valuation-hero-top">
+                    <span class="valuation-hero-kicker">NET PROFIT (SOLD)</span>
+                  </div>
+                  <div class="valuation-hero-amount" id="card-hero-net-profit-display">—</div>
+                  <div class="computed-box compact-computed" id="edit-profit-display">— (Unsold)</div>
+                </div>
+              </div>
+              <div id="market-fetch-status" class="muted" style="font-size:11px;min-height:14px;margin-bottom:6px;"></div>
+
+              <div class="compact-grid compact-grid-3">
+                <div class="form-field">
+                  <label for="edit-market-value">Graded / Mkt ($) <span class="info-tip" data-tip="Latest market value pulled from PriceCharting or CSV.">ⓘ</span></label>
+                  <input type="number" step="0.01" min="0" id="edit-market-value" class="cost-input" placeholder="Pull or enter" />
+                </div>
+                <div class="form-field">
+                  <label for="edit-raw-market-value">Raw Value ($) <span class="info-tip" data-tip="Current ungraded/raw market value (auto-pulled from PriceCharting when available).">ⓘ</span></label>
+                  <input type="number" step="0.01" min="0" id="edit-raw-market-value" class="cost-input" placeholder="Ungraded $" />
+                </div>
+                <div class="form-field">
+                  <label for="edit-initial-graded-value">At Grading ($) <span class="info-tip" data-tip="Manual baseline value when the card finished grading (never auto-overwritten).">ⓘ</span></label>
+                  <input type="number" step="0.01" min="0" id="edit-initial-graded-value" class="cost-input" placeholder="Baseline" />
+                </div>
+              </div>
+
+              <div class="valuation-subdivider">💵 Card Costs</div>
               <div class="compact-grid compact-grid-3">
                 <div class="form-field">
                   <label for="edit-acq-cost">Acquisition ($) <span class="info-tip" data-tip="What you paid for the raw card.">ⓘ</span></label>
@@ -774,100 +874,30 @@
                   <input type="number" step="0.01" min="0" id="edit-ship-cost" class="cost-input" placeholder="0.00" />
                 </div>
               </div>
-            </div>
 
-            <div class="card-section">
-              <div class="card-section-header">
-                <span class="card-section-title">🔍 Grade Predictions (1.0 – 10.0) <span class="info-tip" data-tip="Your pre-grading estimates for overall grade and subgrades.">ⓘ</span></span>
-              </div>
-              <div class="compact-grid compact-grid-5">
+              <div class="valuation-subdivider">🏷️ Sale Details</div>
+              <div class="compact-grid compact-grid-3">
                 <div class="form-field">
-                  <label for="edit-pred-overall">Overall</label>
-                  <input type="text" id="edit-pred-overall" placeholder="10" />
+                  <label for="edit-sold-price">Sold Price ($) <span class="info-tip" data-tip="Final sale price; entering a value automatically marks the card Sold.">ⓘ</span></label>
+                  <input type="number" step="0.01" min="0" id="edit-sold-price" class="cost-input" placeholder="If sold" />
                 </div>
                 <div class="form-field">
-                  <label for="edit-pred-corners">Corners</label>
-                  <input type="number" step="0.5" min="1" max="10" id="edit-pred-corners" placeholder="9.5" />
+                  <label for="edit-selling-fees">Fees / Ship ($) <span class="info-tip" data-tip="Marketplace fees and outbound shipping subtracted from Sold Net Profit.">ⓘ</span></label>
+                  <input type="number" step="0.01" min="0" id="edit-selling-fees" class="cost-input" placeholder="0.00" />
                 </div>
                 <div class="form-field">
-                  <label for="edit-pred-edges">Edges</label>
-                  <input type="number" step="0.5" min="1" max="10" id="edit-pred-edges" placeholder="9.5" />
-                </div>
-                <div class="form-field">
-                  <label for="edit-pred-centering">Centering</label>
-                  <input type="number" step="0.5" min="1" max="10" id="edit-pred-centering" placeholder="9.5" />
-                </div>
-                <div class="form-field">
-                  <label for="edit-pred-surface">Surface</label>
-                  <input type="number" step="0.5" min="1" max="10" id="edit-pred-surface" placeholder="9.5" />
+                  <label for="edit-sold-date">Sold Date</label>
+                  <input type="date" id="edit-sold-date" />
                 </div>
               </div>
-            </div>
-          </div>
 
-          <!-- Section 4: Market Values, Sale & Profit -->
-          <div class="card-section">
-            <div class="card-section-header">
-              <span class="card-section-title">📈 Market Value, Sale &amp; Profit</span>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <span id="market-fetch-status" class="muted" style="font-size:12px;"></span>
-                <button type="button" class="btn btn-secondary btn-sm" id="btn-pull-value">💲 Pull Market Value</button><span class="info-tip" data-tip="Look up current graded value on PriceCharting matching this grader and grade.">ⓘ</span>
-              </div>
-            </div>
-            <div class="compact-grid compact-grid-3">
-              <div class="form-field">
-                <label for="edit-initial-graded-value">Value at Grading ($) <span class="info-tip" data-tip="Manual baseline value when the card finished grading (never auto-overwritten).">ⓘ</span></label>
-                <input type="number" step="0.01" min="0" id="edit-initial-graded-value" class="cost-input" placeholder="Manual baseline" />
-              </div>
-              <div class="form-field">
-                <label for="edit-market-value">Current Market Value ($) <span class="info-tip" data-tip="Latest market value pulled from PriceCharting or CSV.">ⓘ</span></label>
-                <input type="number" step="0.01" min="0" id="edit-market-value" class="cost-input" placeholder="Pull or enter" />
-              </div>
-              <div class="form-field">
-                <label>Est. Profit (Unsold / Hold)</label>
-                <div class="computed-box compact-computed" id="edit-unrealized-display">—</div>
-              </div>
-            </div>
-            <div class="compact-grid compact-grid-4" style="margin-top:10px;">
-              <div class="form-field">
-                <label for="edit-sold-price">Sold Price ($) <span class="info-tip" data-tip="Final sale price; entering a value automatically marks the card Sold.">ⓘ</span></label>
-                <input type="number" step="0.01" min="0" id="edit-sold-price" class="cost-input" placeholder="If sold" />
-              </div>
-              <div class="form-field">
-                <label for="edit-selling-fees">Fees / Ship ($) <span class="info-tip" data-tip="Marketplace fees and outbound shipping subtracted from Sold Net Profit.">ⓘ</span></label>
-                <input type="number" step="0.01" min="0" id="edit-selling-fees" class="cost-input" placeholder="0.00" />
-              </div>
-              <div class="form-field">
-                <label for="edit-sold-date">Sold Date</label>
-                <input type="date" id="edit-sold-date" />
-              </div>
-              <div class="form-field">
-                <label>Net Profit (Sold)</label>
-                <div class="computed-box compact-computed" id="edit-profit-display">—</div>
-              </div>
-            </div>
-            <div class="form-field" style="margin-top:10px;">
-              <label for="edit-pc-url">Manual Pricing Link (PriceCharting / TCGplayer) <span class="info-tip" data-tip="Paste a PriceCharting or TCGplayer URL to pull Market Value without touching Cert # or photos, or click Open Link to view it directly.">ⓘ</span></label>
-              <div class="input-with-link">
-                <input type="url" id="edit-pc-url" placeholder="https://www.pricecharting.com/... or https://www.tcgplayer.com/product/..." />
+              <div class="valuation-subdivider">🔗 Manual Pricing Link (PriceCharting / TCGplayer) <span class="info-tip" data-tip="Paste a PriceCharting or TCGplayer URL to pull Market &amp; Raw Value without touching Cert # or photos.">ⓘ</span></div>
+              <div class="input-with-link" style="margin-top:4px;">
+                <input type="url" id="edit-pc-url" class="theme-input" placeholder="https://www.pricecharting.com/... or tcgplayer.com/..." />
                 <button type="button" class="btn btn-secondary btn-sm" id="btn-pull-pc-url">🔗 Pull Price</button>
                 <a id="link-pc-url" class="btn btn-secondary btn-sm" target="_blank" rel="noopener noreferrer" style="display:none;">Open Link ↗</a>
               </div>
             </div>
-          </div>
-
-          <!-- Section 5: Notes -->
-          <div class="card-section">
-            <div class="card-section-header">
-              <span class="card-section-title">📝 Card Notes</span>
-            </div>
-            <div class="form-field">
-              <textarea id="edit-notes" rows="2" placeholder="Condition notes, print lines, centering, etc."></textarea>
-            </div>
-          </div>
-
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary">Save Card Changes</button>
           </div>
         </form>
       </div>
@@ -991,6 +1021,16 @@
         <button type="button" class="theme-option" data-theme-choice="thanksgiving"><span class="theme-emoji">🦃</span><span>Thanksgiving</span></button>
         <button type="button" class="theme-option" data-theme-choice="halloween"><span class="theme-emoji">🎃</span><span>Halloween</span></button>
       </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div>
+          <div style="font-weight:700;font-size:13.5px;">🔴 Floating Pokéball Sprites</div>
+          <div class="muted" style="font-size:12px;">Animated Pokéball sprites float behind all cards. Adjust Card Opacity in <strong>🎨 Card Colors</strong> to see them through cards.</div>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;font-weight:700;font-size:13px;white-space:nowrap;">
+          <input type="checkbox" id="toggle-pokeball-sprites" style="width:18px;height:18px;accent-color:var(--primary);cursor:pointer;" />
+          <span>Enable</span>
+        </label>
+      </div>
     </div>
   </div>
 
@@ -1097,6 +1137,14 @@
           </div>
         </div>
       </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <label for="card-opacity-slider" style="font-weight:700;font-size:13px;">Card Background Opacity</label>
+          <span id="card-opacity-val" style="font-weight:700;font-size:12.5px;color:var(--primary);">100%</span>
+        </div>
+        <input type="range" id="card-opacity-slider" min="35" max="100" step="5" value="100" style="width:100%;accent-color:var(--primary);cursor:pointer;" />
+        <div class="muted" style="font-size:11.5px;margin-top:4px;">Lower opacity lets floating Pokéball sprites show cleanly behind cards while keeping text &amp; photos sharp.</div>
+      </div>
       <div class="form-actions between" style="margin-top:16px;">
         <button type="button" class="btn btn-ghost" id="btn-reset-sub-colors">Reset Defaults</button>
         <button type="button" class="btn btn-primary" id="btn-save-sub-colors">Apply Colors</button>
@@ -1105,6 +1153,26 @@
   </div>
 
   <!-- Bulk Edit Cards Modal -->
+
+  <!-- Unique Red & White Striped Bulk Delete Warning Modal -->
+  <div id="bulk-delete-warning-modal" class="modal-backdrop" style="display:none;z-index:2600;">
+    <div class="modal-card bulk-delete-warning-card">
+      <div class="hazard-stripe-banner"></div>
+      <div class="bulk-delete-warning-body">
+        <div class="bulk-delete-warning-badge">⚠️ Permanent Deletion Warning</div>
+        <h3 style="margin:0 0 8px 0;color:#fecaca;">Delete Selected Cards?</h3>
+        <p id="bulk-delete-warning-text" style="margin:0 0 18px 0;font-size:14px;line-height:1.5;color:var(--text);">
+          If you confirm, the selected cards and their uploaded images will be permanently deleted. This action cannot be undone.
+        </p>
+        <div class="form-actions" style="justify-content:flex-end;gap:10px;margin-top:0;">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-bulk-delete">Cancel</button>
+          <button type="button" class="btn btn-danger" id="btn-confirm-bulk-delete" style="font-weight:700;">🗑️ Yes, Delete Selected Cards</button>
+        </div>
+      </div>
+      <div class="hazard-stripe-banner"></div>
+    </div>
+  </div>
+
   <div id="bulk-edit-modal" class="modal-backdrop" style="display:none;">
     <div class="modal-card">
       <div class="panel-header" style="margin-bottom:10px;">
@@ -1113,9 +1181,27 @@
       </div>
       <p class="muted" style="margin-top:0;font-size:13px;">Leave any field blank to keep each card's existing value.</p>
       <form id="bulk-edit-form" class="form-grid" style="grid-template-columns:1fr 1fr;">
-        <div class="form-field full">
+        <div class="form-field">
           <label for="bulk-edit-set">Set Name</label>
           <input type="text" id="bulk-edit-set" placeholder="Leave blank to keep existing" />
+        </div>
+        <div class="form-field">
+          <label for="bulk-edit-language">Language</label>
+          <select id="bulk-edit-language">
+            <option value="">Leave blank to keep existing</option>
+            <option value="English">English</option>
+            <option value="Japanese">Japanese</option>
+            <option value="Chinese (Traditional)">Chinese (Traditional)</option>
+            <option value="Chinese (Simplified)">Chinese (Simplified)</option>
+            <option value="Korean">Korean</option>
+            <option value="Indonesian">Indonesian</option>
+            <option value="Thai">Thai</option>
+            <option value="Spanish">Spanish</option>
+            <option value="French">French</option>
+            <option value="German">German</option>
+            <option value="Italian">Italian</option>
+            <option value="Portuguese">Portuguese</option>
+          </select>
         </div>
         <div class="form-field">
           <label for="bulk-edit-acq">Acquisition Cost ($)</label>
@@ -1386,7 +1472,7 @@
 
 
   <footer class="app-footer">
-    <span>TCG Grading Vault • <strong>v0.93.2</strong></span>
+    <span>TCG Grading Vault • <strong>v0.94.0.3</strong></span>
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-top" style="font-size:12px;">↑ Back to Top</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-about" style="font-size:12px;">👤 About &amp; Contact</button>
@@ -1398,7 +1484,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div class="panel-header" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.93.2</span>
+          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.0.3</span>
           <h3 style="margin:0;">TCG Grading Vault</h3>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-about">✕</button>
@@ -1411,7 +1497,7 @@
         <div style="font-size:13px;line-height:1.7;">
           <div>📧 Email: <a href="mailto:Cellbinefiles@gmail.com" style="color:var(--primary);font-weight:600;">Cellbinefiles@gmail.com</a></div>
           <div>💬 Discord: <strong>@dots0576</strong></div>
-          <div>🏷️ Current Release: <strong id="about-current-version">v0.93.2</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
+          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.0.3</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
         </div>
       </div>
       <div id="update-check-box" style="display:none;margin:8px 0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;"></div>
@@ -1455,49 +1541,23 @@
   </div>
 
 
-  <!-- Add Auction Links Modal -->
-  <div id="add-auctions-modal" class="modal-backdrop" style="display:none;">
-    <div class="modal-card" style="max-width:560px;">
-      <div class="panel-header" style="margin-bottom:10px;">
-        <h3 style="margin:0;">➕ Add eBay / Fanatics Auction Links</h3>
-        <button class="btn btn-ghost btn-sm" id="btn-close-add-auctions">✕</button>
+  <!-- Bulk Verify Card Matches Modal -->
+  <div id="bulk-verify-value-modal" class="modal-backdrop" style="display:none;">
+    <div class="modal" style="max-width:860px;width:95vw;max-height:86vh;display:flex;flex-direction:column;">
+      <div class="modal-header">
+        <h3>🔍 Verify Bulk Card Value Matches</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-bulk-verify">✕</button>
       </div>
-      <p class="muted" style="margin-top:0;font-size:12.5px;">Paste one or more eBay or Fanatics Collect auction URLs (one per line).</p>
-      <textarea id="add-auctions-urls" rows="6" placeholder="https://www.ebay.com/itm/...
-https://www.fanaticscollect.com/..." style="width:100%;font-size:12.5px;"></textarea>
-      <div class="form-field" style="margin-top:10px;">
-        <label for="add-auctions-cost">Optional Default Cost per Item ($)</label>
-        <input type="number" id="add-auctions-cost" step="0.01" min="0" value="0" />
-      </div>
-      <div class="form-actions" style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn btn-ghost" id="btn-cancel-add-auctions">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-submit-add-auctions">➕ Track Auctions</button>
+      <p class="muted" style="margin:0 0 10px 0;font-size:12.5px;">Review each matched card before applying. Uncheck any wrong match, or click <strong>🌐 Pick</strong> to open the site and paste the exact URL.</p>
+      <div id="bulk-verify-list" style="overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;padding-right:4px;"></div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-bulk-verify">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-bulk-verify">✅ Apply Selected Matches</button>
       </div>
     </div>
   </div>
 
-  <!-- Link Ended Auction to Vault Card Modal -->
-  <div id="link-auction-modal" class="modal-backdrop" style="display:none;">
-    <div class="modal-card" style="max-width:580px;">
-      <div class="panel-header" style="margin-bottom:10px;">
-        <h3 style="margin:0;">🔗 Match Auction Sale to Vault Card</h3>
-        <button class="btn btn-ghost btn-sm" id="btn-close-link-auction">✕</button>
-      </div>
-      <div id="link-auc-summary" class="muted" style="font-size:12.5px;margin-bottom:10px;"></div>
-      <input type="search" id="link-auc-search" placeholder="Search vault cards by name, cert #, or #..." style="width:100%;margin-bottom:10px;" />
-      <select id="link-auc-card-select" size="7" style="width:100%;font-size:12.5px;padding:6px;"></select>
-      <div class="form-field" style="margin-top:10px;">
-        <label for="link-auc-fees">Selling Fees ($)</label>
-        <input type="number" id="link-auc-fees" step="0.01" min="0" value="0" />
-      </div>
-      <div class="form-actions" style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn btn-ghost" id="btn-cancel-link-auction">Cancel</button>
-        <button type="button" class="btn btn-primary" id="btn-confirm-link-auction">✅ Mark Sold &amp; Update Profit</button>
-      </div>
-    </div>
-  </div>
 
-  <!-- Streamer / YouTuber Card Showcase Modal -->
   <div id="showcase-modal" class="modal-backdrop" style="display:none;">
     <div class="modal-card showcase-modal-card">
       <div class="panel-header" style="margin-bottom:10px;">
@@ -1528,7 +1588,7 @@ https://www.fanaticscollect.com/..." style="width:100%;font-size:12.5px;"></text
     <div class="modal-card" style="max-width:560px;">
       <div class="panel-header" style="margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;">✨ What's New in TCG Grading Vault <span id="welcome-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;margin-left:6px;">v0.93.2</span></h3>
+          <h3 style="margin:0;">✨ What's New in TCG Grading Vault <span id="welcome-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;margin-left:6px;">v0.93.92.0</span></h3>
           <div class="muted" style="font-size:12px;">Highlights from the latest update • See Version History for earlier releases</div>
         </div>
         <button type="button" class="btn btn-ghost btn-sm" id="btn-close-welcome-modal">✕</button>
@@ -1564,6 +1624,54 @@ https://www.fanaticscollect.com/..." style="width:100%;font-size:12.5px;"></text
     </div>
   </div>
 
-  <script src="/static/app.js?v=932"></script>
+
+  <!-- Verify Card Match Modal (Single Card) -->
+  <div id="verify-value-modal" class="modal-backdrop" style="display:none;">
+    <div class="modal" style="max-width:600px;width:94vw;">
+      <div class="modal-header">
+        <h3>🔍 Verify Card Match</h3>
+        <button class="btn btn-ghost btn-sm" id="btn-close-verify-value">✕</button>
+      </div>
+      <div id="verify-value-body" style="display:flex;flex-direction:column;gap:12px;">
+        <div id="verify-value-card-summary" style="display:flex;gap:14px;align-items:stretch;justify-content:space-between;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;">
+          <div style="display:flex;gap:12px;align-items:center;min-width:0;flex:1;">
+            <img id="verify-value-img" src="" alt="" style="width:72px;height:98px;object-fit:contain;border-radius:6px;background:var(--bg);display:none;cursor:zoom-in;" />
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;" id="verify-value-source-label">Matched Listing</div>
+              <div style="font-size:15px;font-weight:800;margin:2px 0;" id="verify-value-matched-name">—</div>
+              <div style="font-size:12px;color:var(--muted);" id="verify-value-matched-meta">—</div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;align-items:center;" id="verify-value-prices"></div>
+            </div>
+          </div>
+          <div id="verify-value-hero-price" class="verify-hero-price-box" style="display:none;">
+            <div id="verify-value-hero-price-label" class="verify-hero-price-label">RAW MARKET</div>
+            <div id="verify-value-hero-price-val" class="verify-hero-price-val">$0.00</div>
+          </div>
+        </div>
+        <div id="verify-value-msg" class="muted" style="font-size:12.5px;"></div>
+        <div id="verify-value-candidates" style="display:none;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--surface-2);"></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="verify-value-requery-input" class="theme-input" placeholder="Tweak search (e.g. Pikachu 039)..." style="flex:1;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-verify-value-requery">🔍 Re-Search</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-verify-open-tcg">🔍 Search TCGplayer</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-verify-open-pc">🔍 Search PriceCharting</button>
+          <a id="verify-value-direct-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-sm" style="display:none;">View Matched Page ↗</a>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="url" id="verify-value-custom-url" class="theme-input" placeholder="Paste correct TCGplayer, eBay, or PriceCharting URL here..." style="flex:1;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-verify-pull-custom">🔗 Check Link</button>
+        </div>
+      </div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button type="button" class="btn btn-ghost" id="btn-cancel-verify-value">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-confirm-verify-value">✅ Confirm &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script src="/static/app.js?v=9403"></script>
 </body>
 </html>
