@@ -1,0 +1,19 @@
+# Local user database, uploaded scans, and Playwright browser profile (NEVER commit)
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python virtual environments & caches
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
