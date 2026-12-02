@@ -258,6 +258,22 @@ const PAGE_HELP_CONTENT = {
   ],
   "versions": [
     {
+      title: "v0.94.0.5 — Google Form Auto-Submit & Streamlined Feedback Log",
+      items: [
+        "Automatic Google Form Submission: Tester feedback now automatically submits to your linked Google Form / Google Sheet in the background while also saving to the living chronological log.",
+        "Streamlined Feedback UI: Removed Discord webhook settings, kept a single 1-click Download Log (.md) button, and updated the tester field to 'Your name / Discord handle (optional)'.",
+      ],
+    },
+    {
+      title: "v0.94.0.4 — Top Profitable Slab Fix, Highest-Value Share Cards & Tester Feedback Logger",
+      items: [
+        "Top Profitable Slab Fix: Fixed unsold slab profit calculation to use current Market Value first (instead of stale initial value) and added cache-busting on Recalculate Stats so card edits and higher-profit slabs rotate in immediately.",
+        "Clear URL Input Label: Added an explicit '🔗 Cert / Listing URL:' label in front of the graded card URL field.",
+        "Highest-Value Featured Share Cards: Share infographics (Home, Submission, and Selected Cards) now sort cards by highest value so top-valued slabs are always featured.",
+        "Floating Tester Feedback & Pin Dropper: Added a floating 💬 Feedback button with auto page annotation, click-to-drop issue pin (capturing element & coordinates), living chronological log (.md/.json download + multi-file consolidation), and optional Discord webhook auto-send.",
+      ],
+    },
+    {
       title: "v0.94.0.3 — File Drop Staging, Visual Front/Back Photo Queue & Dynamic Pokéball Physics",
       items: [
         "Unified File Drop Staging: Dropping a file into the Create Submission page now stages it instead of auto-creating immediately, letting you enter details and options before clicking Import & Auto-Detect.",
@@ -1088,7 +1104,7 @@ async function loadHome(pushHistory = true, scrollMode = "top") {
   let stats, subs;
   try {
     [stats, subs] = await Promise.all([
-      apiJson("/api/stats"),
+      apiJson(`/api/stats?t=${Date.now()}`),
       apiJson(`/api/submissions?sort=${encodeURIComponent(sort)}&company=${encodeURIComponent(company)}&status=${encodeURIComponent(status)}`),
     ]);
   } catch (err) {
@@ -5434,7 +5450,161 @@ $("btn-about-versions")?.addEventListener("click", () => {
     if (state.currentView === "view-home") loadHome(false, "preserve");
   };
   if ($("btn-refresh-stats")) {
-    $("btn-refresh-stats").addEventListener("click", async () => {
+  
+  // Tester Feedback & Pin Dropper
+  let _feedbackPin = null;
+  function getFeedbackPageContext() {
+    const view = state.currentView || "view-home";
+    let title = "Home";
+    if (view === "view-submission") {
+      title = $("sub-title-heading")?.textContent?.trim() || `Submission #${state.currentSubId || ""}`;
+    } else if (view === "view-card") {
+      title = $("card-detail-title")?.textContent?.trim() || `Card #${state.currentCardId || ""}`;
+    } else if (view === "view-all-cards") {
+      title = "All Tracked Cards";
+    } else if (view === "view-wizard") {
+      title = "New Submission";
+    }
+    return { view, title, hash: window.location.hash || "#home" };
+  }
+
+  async function loadFeedbackLog() {
+    try {
+      const res = await apiJson("/api/feedback");
+      const entries = res.entries || [];
+      if ($("feedback-log-count")) $("feedback-log-count").textContent = String(entries.length);
+      const list = $("feedback-log-list");
+      if (list) {
+        list.innerHTML = entries.length
+          ? entries.slice().reverse().map((e) => `
+              <div class="feedback-log-item">
+                <div style="display:flex;justify-content:space-between;gap:8px;">
+                  <strong>#${e.id} [${escapeHtml(e.category || "Issue")}]</strong>
+                  <span class="muted">${escapeHtml((e.timestamp || "").replace("T", " ").slice(0, 19))}</span>
+                </div>
+                <div class="muted" style="margin:2px 0;">Page: ${escapeHtml(e.page_title || e.page_view || "Unknown")}${e.pin_target ? ` • 📍 ${escapeHtml(e.pin_target)} (${e.pin_x_pct}%, ${e.pin_y_pct}%)` : ""}</div>
+                <div>${escapeHtml(e.message || "")}</div>
+              </div>
+            `).join("")
+          : `<div class="muted" style="font-size:12px;">No feedback logged yet.</div>`;
+      }
+    } catch (_) {}
+  }
+
+  function openFeedbackModal() {
+    const ctx = getFeedbackPageContext();
+    if ($("feedback-page-label")) $("feedback-page-label").textContent = `${ctx.title} (${ctx.view})`;
+    const savedName = localStorage.getItem("tcg_tester_name") || "";
+    if ($("feedback-tester-name") && !($("feedback-tester-name").value || "").trim()) {
+      $("feedback-tester-name").value = savedName;
+    }
+    $("feedback-modal").style.display = "flex";
+    loadFeedbackLog();
+  }
+
+  $("btn-floating-feedback")?.addEventListener("click", openFeedbackModal);
+  $("btn-close-feedback")?.addEventListener("click", () => { $("feedback-modal").style.display = "none"; });
+
+  $("btn-feedback-drop-pin")?.addEventListener("click", () => {
+    $("feedback-modal").style.display = "none";
+    const overlay = $("feedback-pin-overlay");
+    if (!overlay) return;
+    overlay.style.display = "block";
+    const onEsc = (ev) => {
+      if (ev.key === "Escape") {
+        overlay.style.display = "none";
+        document.removeEventListener("keydown", onEsc);
+        $("feedback-modal").style.display = "flex";
+      }
+    };
+    document.addEventListener("keydown", onEsc);
+    overlay.onclick = (ev) => {
+      overlay.style.display = "none";
+      document.removeEventListener("keydown", onEsc);
+      const under = document.elementFromPoint(ev.clientX, ev.clientY);
+      const xPct = Number(((ev.clientX / Math.max(1, window.innerWidth)) * 100).toFixed(1));
+      const yPct = Number(((ev.clientY / Math.max(1, window.innerHeight)) * 100).toFixed(1));
+      let targetDesc = under ? under.tagName.toLowerCase() : "unknown";
+      if (under?.id) targetDesc += `#${under.id}`;
+      else if (under?.className && typeof under.className === "string") {
+        const cls = under.className.trim().split(/\s+/)[0];
+        if (cls) targetDesc += `.${cls}`;
+      }
+      const sec = under?.closest?.("[id]")?.id || "";
+      _feedbackPin = { x_pct: xPct, y_pct: yPct, target: targetDesc, section: sec ? `#${sec}` : "" };
+      const marker = $("feedback-pin-marker");
+      if (marker) {
+        marker.style.left = `${ev.clientX}px`;
+        marker.style.top = `${ev.clientY}px`;
+        marker.style.display = "block";
+        setTimeout(() => { marker.style.display = "none"; }, 1800);
+      }
+      if ($("feedback-pin-status")) {
+        $("feedback-pin-status").style.display = "block";
+        $("feedback-pin-status").textContent = `📍 Pinned: ${targetDesc} at (${xPct}%, ${yPct}%)${sec ? ` inside #${sec}` : ""}`;
+      }
+      $("feedback-modal").style.display = "flex";
+    };
+  });
+
+  $("feedback-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = ($("feedback-message")?.value || "").trim();
+    if (!msg) return;
+    const testerName = ($("feedback-tester-name")?.value || "").trim();
+    if (testerName) localStorage.setItem("tcg_tester_name", testerName);
+    const ctx = getFeedbackPageContext();
+    const btn = $("btn-submit-feedback");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await apiJson("/api/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category: $("feedback-category")?.value || "Bug / Issue",
+          message: msg,
+          tester_name: testerName,
+          page_view: ctx.view,
+          page_title: ctx.title,
+          url_hash: ctx.hash,
+          theme: getTheme(),
+          screen_size: `${window.innerWidth}x${window.innerHeight}`,
+          app_version: CURRENT_APP_VERSION,
+          pin_x_pct: _feedbackPin ? _feedbackPin.x_pct : null,
+          pin_y_pct: _feedbackPin ? _feedbackPin.y_pct : null,
+          pin_target: _feedbackPin ? _feedbackPin.target : "",
+          pin_section: _feedbackPin ? _feedbackPin.section : "",
+        }),
+      });
+      $("feedback-message").value = "";
+      _feedbackPin = null;
+      if ($("feedback-pin-status")) $("feedback-pin-status").style.display = "none";
+      await loadFeedbackLog();
+      showToast(res.google_form_sent ? "Feedback sent to Google Form & saved to log!" : "Feedback added to living log!");
+    } catch (err) {
+      showToast(`Feedback error: ${err.message}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  $("feedback-consolidate-files")?.addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    const fd = new FormData();
+    for (const f of files) fd.append("files", f);
+    try {
+      const res = await apiJson("/api/feedback/consolidate", { method: "POST", body: fd });
+      await loadFeedbackLog();
+      showToast(`Consolidated ${res.added} new entries (${res.total} total)!`);
+    } catch (err) {
+      showToast(`Consolidation failed: ${err.message}`);
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  $("btn-refresh-stats").addEventListener("click", async () => {
       await loadHome(false, "preserve");
       showToast("Home stats recalculated!");
     });
@@ -5548,11 +5718,10 @@ function initMultiLangFilter(dropdownId, btnId, menuId, selectedSet, onChange) {
   syncMultiLangDropdownUI(btnId, menuId, selectedSet);
 }
 
-const CURRENT_APP_VERSION = "0.94.0.3";
+const CURRENT_APP_VERSION = "0.94.0.5";
 const CURRENT_UPDATE_BULLETS = [
-  "Dropping a file onto the Create Submission page now stages it so you can fill in details & options before clicking Import.",
-  "Visual Front/Back Photo Queue with live Card Preview cards, 1-click Swap/Split, and improved back-card detection.",
-  "Authentic Pokéball SVG designs (including Premier Ball with reddish band & center ring) with dynamic 2D elastic collision physics.",
+  "Tester feedback now automatically submits directly to your linked Google Form / Google Sheet.",
+  "Streamlined Feedback modal with a single Download Log (.md) button and 'Your name / Discord handle (optional)' field (Discord webhook removed).",
 ];
 
 async function openExternalUrl(url) {

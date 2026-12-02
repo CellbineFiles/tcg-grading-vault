@@ -1881,9 +1881,9 @@ def get_stats():
                     total_est_profit_unsold += float(held_val) - (acq + grd + shp)
                     unsold_with_mv_cost += (acq + grd + shp)
 
-                # Unsold held slab profit uses initial_graded_value, or market_value if initial isn't set
-                init_val = r.get("initial_graded_value") if r.get("initial_graded_value") is not None else r.get("market_value")
-                if init_val is not None:
+                # Unsold held slab profit uses current market_value first (so edits reflect immediately), falling back to initial_graded_value
+                init_val = r.get("market_value") if r.get("market_value") is not None else r.get("initial_graded_value")
+                if is_graded_card and init_val is not None:
                     card_cost = acq + grd + shp
                     card_profit = float(init_val) - card_cost
                     if best_profit is None or card_profit > best_profit:
@@ -6820,6 +6820,18 @@ def infographic_card(card_id: int, theme: str = "water"):
     return Response(content=png_bytes, media_type="image/png")
 
 
+def _card_effective_value(c: dict) -> float:
+    if (c.get("status") or "").strip() == "Sold" and c.get("sold_price") is not None:
+        return float(c["sold_price"])
+    if c.get("market_value") is not None:
+        return float(c["market_value"])
+    if c.get("initial_graded_value") is not None:
+        return float(c["initial_graded_value"])
+    if c.get("acquisition_cost") is not None:
+        return float(c["acquisition_cost"])
+    return 0.0
+
+
 @app.get("/api/infographic/submission/{sub_id}")
 def infographic_submission(sub_id: int, theme: str = "water"):
     sub = get_submission(sub_id)
@@ -6848,8 +6860,9 @@ def infographic_submission(sub_id: int, theme: str = "water"):
         "gem_10_count": sub.get("gem_10_count", 0),
         "graded_with_grade_count": sub.get("graded_with_grade_count", 0),
     }
-    slab_previews = [c["cert_front_image"] for c in cards if c.get("cert_front_image")]
-    raw_previews = [c["raw_front_image"] for c in cards if c.get("raw_front_image")]
+    cards_by_val = sorted(cards, key=lambda c: (_card_effective_value(c), bool(c.get("cert_front_image"))), reverse=True)
+    slab_previews = [c["cert_front_image"] for c in cards_by_val if c.get("cert_front_image")]
+    raw_previews = [c["raw_front_image"] for c in cards_by_val if c.get("raw_front_image")]
     previews = slab_previews if slab_previews else raw_previews
     featured_lbl = "FEATURED SLABS" if slab_previews else ("FEATURED RAW CARDS" if raw_previews else "FEATURED SLABS")
     subtitle = f"Submitted {sub.get('submitted_date') or 'N/A'}  •  Status: {sub.get('status')}"
@@ -6877,8 +6890,9 @@ def infographic_overall(theme: str = "water"):
         cards = [dict(r) for r in conn.execute("SELECT * FROM cards").fetchall()]
     finally:
         conn.close()
-    slab_previews = [c["cert_front_image"] for c in cards if c.get("cert_front_image")]
-    raw_previews = [c["raw_front_image"] for c in cards if c.get("raw_front_image")]
+    cards_by_val = sorted(cards, key=lambda c: (_card_effective_value(c), bool(c.get("cert_front_image"))), reverse=True)
+    slab_previews = [c["cert_front_image"] for c in cards_by_val if c.get("cert_front_image")]
+    raw_previews = [c["raw_front_image"] for c in cards_by_val if c.get("raw_front_image")]
     previews = slab_previews if slab_previews else raw_previews
     featured_lbl = "FEATURED SLABS" if slab_previews else ("FEATURED RAW CARDS" if raw_previews else "FEATURED SLABS")
     subtitle = f"All Combined History  •  {stats['total_submissions']} Submissions  •  {stats['total_cards']} Cards Tracked"
@@ -7129,7 +7143,168 @@ def _read_app_version() -> str:
         v = ver_file.read_text("utf-8").strip().lstrip("vV")
         if v:
             return v
-    return "0.94.0.3"
+    return "0.94.0.5"
+
+
+
+
+# ---------------- TESTER FEEDBACK LOG & GOOGLE FORM AUTO-SUBMIT ----------------
+FEEDBACK_LOG_JSON = DATA_DIR / "tester_feedback_log.json"
+FEEDBACK_LOG_MD = DATA_DIR / "tester_feedback_log.md"
+GOOGLE_FORM_RESPONSE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSddoi_-xtekt2lsy1On-bKlrXEB4KLmMTjoXSpew9PLJTSb1Q/formResponse"
+
+
+class FeedbackSubmitRequest(BaseModel):
+    category: str = "Bug / Issue"
+    message: str
+    tester_name: str = ""
+    page_view: str = ""
+    page_title: str = ""
+    url_hash: str = ""
+    theme: str = ""
+    screen_size: str = ""
+    app_version: str = ""
+    pin_x_pct: Optional[float] = None
+    pin_y_pct: Optional[float] = None
+    pin_target: str = ""
+    pin_section: str = ""
+
+
+def _read_feedback_entries() -> list:
+    if FEEDBACK_LOG_JSON.exists():
+        try:
+            data = json.loads(FEEDBACK_LOG_JSON.read_text("utf-8"))
+            if isinstance(data, list):
+                return data
+        except Exception:
+            pass
+    return []
+
+
+def _write_feedback_files(entries: list):
+    FEEDBACK_LOG_JSON.write_text(json.dumps(entries, indent=2, ensure_ascii=False), encoding="utf-8")
+    lines = ["# TCG Grading Vault — Consolidated Tester Feedback Log", ""]
+    for idx, e in enumerate(entries, 1):
+        lines.append(f"## #{idx} [{e.get('category', 'Issue')}] — {e.get('timestamp', '')}")
+        lines.append(f"- **Page:** {e.get('page_title') or e.get('page_view') or 'Unknown'} (`{e.get('page_view', '')}` / `{e.get('url_hash', '')}`)")
+        if e.get("tester_name"):
+            lines.append(f"- **Tester:** {e['tester_name']}")
+        if e.get("app_version"):
+            lines.append(f"- **Version / Theme:** v{e['app_version']} ({e.get('theme', '')} {e.get('screen_size', '')})".strip())
+        if e.get("pin_target") or e.get("pin_x_pct") is not None:
+            pin_coords = f"({e.get('pin_x_pct')}%, {e.get('pin_y_pct')}%)" if e.get("pin_x_pct") is not None else ""
+            lines.append(f"- **Pinned Element:** `{e.get('pin_target', '')}` {pin_coords} {('in ' + e['pin_section']) if e.get('pin_section') else ''}".strip())
+        lines.append(f"- **Feedback:** {e.get('message', '')}")
+        lines.append("")
+    FEEDBACK_LOG_MD.write_text("\n".join(lines), encoding="utf-8")
+
+
+@app.get("/api/feedback")
+def get_feedback_log():
+    entries = _read_feedback_entries()
+    return {"entries": entries}
+
+
+@app.post("/api/feedback")
+def submit_feedback(req: FeedbackSubmitRequest):
+    msg = (req.message or "").strip()
+    if not msg:
+        raise HTTPException(status_code=400, detail="Please enter your feedback message.")
+    entries = _read_feedback_entries()
+    entry = {
+        "id": len(entries) + 1,
+        "timestamp": now_iso(),
+        "category": (req.category or "Bug / Issue").strip(),
+        "tester_name": (req.tester_name or "").strip(),
+        "page_view": (req.page_view or "").strip(),
+        "page_title": (req.page_title or "").strip(),
+        "url_hash": (req.url_hash or "").strip(),
+        "theme": (req.theme or "").strip(),
+        "screen_size": (req.screen_size or "").strip(),
+        "app_version": (req.app_version or "").strip(),
+        "pin_x_pct": req.pin_x_pct,
+        "pin_y_pct": req.pin_y_pct,
+        "pin_target": (req.pin_target or "").strip(),
+        "pin_section": (req.pin_section or "").strip(),
+        "message": msg,
+    }
+    entries.append(entry)
+    _write_feedback_files(entries)
+
+    form_sent = False
+    try:
+        pin_str = ""
+        if entry["pin_target"] or entry["pin_x_pct"] is not None:
+            pin_str = f"{entry['pin_target']} ({entry['pin_x_pct']}%, {entry['pin_y_pct']}%) {entry['pin_section']}".strip()
+        theme_screen = f"{entry['theme']} | {entry['screen_size']}".strip(" |")
+        form_data = {
+            "entry.2031381371": entry["category"],
+            "entry.508167964": entry["tester_name"],
+            "entry.699517396": f"v{entry['app_version']}" if entry["app_version"] else "",
+            "entry.1859531869": f"{entry['page_title']} ({entry['page_view']})".strip(),
+            "entry.174020109": entry["url_hash"],
+            "entry.1587775637": pin_str,
+            "entry.411561931": theme_screen,
+            "entry.158392219": entry["message"],
+        }
+        r_gf = requests.post(GOOGLE_FORM_RESPONSE_URL, data=form_data, timeout=6)
+        form_sent = r_gf.status_code in (200, 302)
+    except Exception:
+        form_sent = False
+
+    return {"ok": True, "entry": entry, "total": len(entries), "google_form_sent": form_sent}
+
+
+@app.post("/api/feedback/consolidate")
+async def consolidate_feedback_files(files: list[UploadFile] = File(...)):
+    entries = _read_feedback_entries()
+    seen = {(e.get("timestamp", ""), e.get("message", "")) for e in entries}
+    added = 0
+    for f in files:
+        raw = (await f.read()).decode("utf-8", errors="replace")
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and isinstance(parsed.get("entries"), list):
+                parsed = parsed["entries"]
+            if isinstance(parsed, list):
+                for item in parsed:
+                    if isinstance(item, dict) and item.get("message"):
+                        key = (item.get("timestamp", ""), item.get("message", ""))
+                        if key not in seen:
+                            seen.add(key)
+                            entries.append(item)
+                            added += 1
+        except Exception:
+            if raw.strip():
+                key = (f.filename or "imported", raw.strip()[:200])
+                if key not in seen:
+                    seen.add(key)
+                    entries.append({
+                        "id": len(entries) + 1,
+                        "timestamp": now_iso(),
+                        "category": "Imported Log",
+                        "tester_name": f.filename or "",
+                        "page_view": "imported",
+                        "page_title": f.filename or "Imported Feedback",
+                        "message": raw.strip(),
+                    })
+                    added += 1
+    entries.sort(key=lambda x: x.get("timestamp") or "")
+    for idx, e in enumerate(entries, 1):
+        e["id"] = idx
+    _write_feedback_files(entries)
+    return {"ok": True, "added": added, "total": len(entries)}
+
+
+@app.get("/api/feedback/download")
+def download_feedback_log():
+    entries = _read_feedback_entries()
+    _write_feedback_files(entries)
+    return Response(
+        content=FEEDBACK_LOG_MD.read_bytes(),
+        media_type="text/markdown",
+        headers={"Content-Disposition": 'attachment; filename="tester_feedback_log.md"'},
+    )
 
 
 @app.get("/api/version")
@@ -7278,7 +7453,8 @@ def infographic_multi_cards(req: MultiCardInfographicRequest):
                 req.card_ids,
             ).fetchall()
         ]
-        png_bytes = generate_multi_cards_infographic(rows, UPLOADS_DIR, theme_name=req.theme, title=req.title, grade_metrics=compute_grade_metrics(rows))
+        rows_sorted = sorted(rows, key=lambda c: (_card_effective_value(c), bool(c.get("cert_front_image"))), reverse=True)
+        png_bytes = generate_multi_cards_infographic(rows_sorted, UPLOADS_DIR, theme_name=req.theme, title=req.title, grade_metrics=compute_grade_metrics(rows_sorted))
         return Response(content=png_bytes, media_type="image/png")
     finally:
         conn.close()

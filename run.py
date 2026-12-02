@@ -20,7 +20,7 @@ os.chdir(APP_DIR)
 if os.name == "nt":
     try:
         import ctypes
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TCGGradingVault.LocalApp.0.94.0.3")
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TCGGradingVault.LocalApp.0.94.0.5")
     except Exception:
         pass
 

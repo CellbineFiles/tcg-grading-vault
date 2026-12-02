@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TCG Grading Tracker — Local Vault</title>
   <link rel="icon" type="image/x-icon" href="/static/vault.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=9403" />
+  <link rel="stylesheet" href="/static/styles.css?v=9405" />
 </head>
 <body>
   <div id="pokeball-bg-layer" aria-hidden="true"></div>
@@ -651,8 +651,9 @@
                 <button type="button" class="btn btn-ghost btn-sm" id="btn-site-login" title="Open local browser to log into Fanatics Collect">🔑 Vault Browser Login</button><span class="info-tip" data-tip="Opens the local Vault browser so you can sign into Fanatics Collect or pass Cloudflare once.">ⓘ</span>
                 <a id="link-fanatics" class="btn btn-secondary btn-sm" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Open Link ↗</a>
               </div>
-              <div class="card-actions-link-input">
-                <input type="url" id="edit-fanatics-url" placeholder="Paste Fanatics, PSA, CGC, Beckett, or eBay URL..." />
+              <div class="card-actions-link-input" style="display:flex;align-items:center;gap:10px;">
+                <label for="edit-fanatics-url" style="white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--muted);margin:0;">🔗 Cert / Listing URL:</label>
+                <input type="url" id="edit-fanatics-url" placeholder="Paste PSA, CGC, Beckett, Fanatics, or eBay URL to pull cert data..." style="flex:1;" />
               </div>
             </div>
           </div>
@@ -1472,7 +1473,7 @@
 
 
   <footer class="app-footer">
-    <span>TCG Grading Vault • <strong>v0.94.0.3</strong></span>
+    <span>TCG Grading Vault • <strong>v0.94.0.5</strong></span>
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-top" style="font-size:12px;">↑ Back to Top</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-about" style="font-size:12px;">👤 About &amp; Contact</button>
@@ -1484,7 +1485,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div class="panel-header" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.0.3</span>
+          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.0.5</span>
           <h3 style="margin:0;">TCG Grading Vault</h3>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-about">✕</button>
@@ -1497,7 +1498,7 @@
         <div style="font-size:13px;line-height:1.7;">
           <div>📧 Email: <a href="mailto:Cellbinefiles@gmail.com" style="color:var(--primary);font-weight:600;">Cellbinefiles@gmail.com</a></div>
           <div>💬 Discord: <strong>@dots0576</strong></div>
-          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.0.3</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
+          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.0.5</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
         </div>
       </div>
       <div id="update-check-box" style="display:none;margin:8px 0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;"></div>
@@ -1672,6 +1673,57 @@
   </div>
 
 
-  <script src="/static/app.js?v=9403"></script>
+
+  <!-- Floating Tester Feedback Button -->
+  <button type="button" id="btn-floating-feedback" class="floating-feedback-btn" title="Send Tester Feedback or Drop Issue Pin">💬 Feedback</button>
+
+  <!-- Click-to-Drop Pin Overlay -->
+  <div id="feedback-pin-overlay" class="feedback-pin-overlay" style="display:none;">
+    <div class="feedback-pin-banner">
+      📍 Click anywhere on the app where the issue is (Press <strong>Esc</strong> to cancel)
+    </div>
+  </div>
+  <div id="feedback-pin-marker" class="feedback-pin-marker" style="display:none;">📍</div>
+
+  <!-- Tester Feedback Modal -->
+  <div id="feedback-modal" class="modal-backdrop" style="display:none;">
+    <div class="modal-card" style="max-width:620px;width:95vw;max-height:88vh;display:flex;flex-direction:column;">
+      <div class="modal-header">
+        <h3>💬 Tester Feedback &amp; Issue Logger</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-feedback">✕</button>
+      </div>
+      <div id="feedback-context-bar" class="muted" style="font-size:12px;margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);">
+        Page: <strong id="feedback-page-label">Home</strong>
+      </div>
+      <form id="feedback-form" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+          <select id="feedback-category" style="padding:6px 10px;font-size:13px;">
+            <option value="Bug / Issue">🐛 Bug / Issue</option>
+            <option value="UI / Layout">🎨 UI / Layout</option>
+            <option value="Feature Idea">💡 Feature Idea</option>
+            <option value="Other">📝 Other</option>
+          </select>
+          <input type="text" id="feedback-tester-name" placeholder="Your name / Discord handle (optional)" style="flex:1;min-width:160px;" />
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-feedback-drop-pin">📍 Drop Pin on Issue</button>
+        </div>
+        <div id="feedback-pin-status" class="muted" style="font-size:12px;display:none;"></div>
+        <textarea id="feedback-message" rows="3" placeholder="Describe what happened or what you'd like changed..." required style="width:100%;resize:vertical;"></textarea>
+        <div style="display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a id="btn-feedback-dl-md" class="btn btn-ghost btn-sm" href="/api/feedback/download" download="tester_feedback_log.md">📥 Download Log (.md)</a>
+            <label class="btn btn-ghost btn-sm" style="cursor:pointer;margin:0;" title="Merge multiple tester feedback files into one chronological log">
+              📂 Consolidate Files
+              <input type="file" id="feedback-consolidate-files" accept=".json,.md,.txt" multiple style="display:none;" />
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-feedback">✅ Add to Living Log</button>
+        </div>
+      </form>
+      <div style="margin-top:12px;font-size:12px;font-weight:600;">Living Chronological Log (<span id="feedback-log-count">0</span>)</div>
+      <div id="feedback-log-list" style="margin-top:6px;overflow-y:auto;max-height:190px;display:flex;flex-direction:column;gap:6px;padding-right:4px;"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js?v=9405"></script>
 </body>
 </html>
