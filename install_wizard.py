@@ -512,6 +512,8 @@ class InstallerWizard:
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             bufsize=1,
         )
         if os.name == "nt":
@@ -605,9 +607,21 @@ class InstallerWizard:
             self.set_status("Step 3/5: Installing/updating Python packages...", 42)
             self.log("Installing packages from requirements.txt...")
             self.run_cmd([str(venv_py), "-m", "pip", "install", "--upgrade", "pip"], target_dir)
-            rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "-r", str(req_file)], target_dir)
+            rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "--prefer-binary", "-r", str(req_file)], target_dir)
             if rc != 0:
-                raise RuntimeError("pip install -r requirements.txt failed.")
+                self.log("Batch pip install failed; retrying core packages one by one...")
+                pkgs = [ln.strip() for ln in req_file.read_text("utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+                failed_pkgs = []
+                for pkg in pkgs:
+                    p_rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "--prefer-binary", pkg], target_dir)
+                    if p_rc != 0:
+                        failed_pkgs.append(pkg)
+                if failed_pkgs:
+                    raise RuntimeError(f"pip install failed for: {', '.join(failed_pkgs)}")
+            # Optional enhanced OCR (non-fatal if unavailable on this Python/Windows build)
+            opt_rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "--prefer-binary", "rapidocr-onnxruntime"], target_dir)
+            if opt_rc != 0:
+                self.log("Note: Optional rapidocr-onnxruntime skipped (Tesseract OCR will be used instead).")
 
             if self.install_pw_var.get():
                 self.set_status("Step 4/5: Installing Playwright Chromium browser...", 72)

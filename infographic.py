@@ -162,7 +162,7 @@ def generate_card_infographic(card: dict, uploads_dir: Path, theme_name: str = "
     fees = float(card.get("selling_fees") or 0)
 
     sold_price = card.get("sold_price")
-    market_val = card.get("market_value")
+    market_val = card.get("market_value") if card.get("market_value") is not None else card.get("raw_market_value")
 
     if sold_price is not None:
         val_label = "SOLD PRICE"
@@ -360,7 +360,7 @@ def generate_summary_infographic(
         ("UPFRONT TOTAL COSTS", _fmt_money(stats.get("total_collective_cost", 0)), f"Raw {_fmt_money(stats.get('total_acquisition_cost', 0))} • Grade {_fmt_money(stats.get('total_grading_cost', 0))}", (148, 163, 184), (241, 245, 249)),
         ("TOTAL SOLD REVENUE", _fmt_money(stats.get("total_sold_revenue", 0)), f"{stats.get('sold_cards', 0)} cards sold", (59, 130, 246), (96, 165, 250)),
         ("REALIZED PROFIT (SOLD)", _fmt_money(stats.get("realized_profit", 0)), (f"Realized ROI: {float(stats.get('realized_roi_pct') or 0):+.1f}% • Overall: {float(stats.get('overall_roi_pct') or 0):+.1f}%" if stats.get("overall_roi_pct") is not None or stats.get("realized_roi_pct") is not None else "Sold revenue minus sold card costs"), (16, 185, 129) if float(stats.get("realized_profit", 0)) >= 0 else (239, 68, 68), (16, 185, 129) if float(stats.get("realized_profit", 0)) >= 0 else (239, 68, 68)),
-        ("EST. GRADED VALUE (UNSOLD)", _fmt_money(stats.get("total_market_value_unsold", 0)), (f"Unsold Est. ROI: {float(stats.get('unsold_est_roi_pct') if stats.get('unsold_est_roi_pct') is not None else (stats.get('est_roi_pct') or 0)):+.1f}% • Slab market value" if (stats.get("unsold_est_roi_pct") is not None or stats.get("est_roi_pct") is not None) else "Tracked current slab market value"), theme["accent"], theme["accent"]),
+        (stats.get("est_value_label") or "EST. MARKET VALUE (UNSOLD)", _fmt_money(stats.get("total_market_value_unsold", 0)), (f"Unsold Est. ROI: {float(stats.get('unsold_est_roi_pct') if stats.get('unsold_est_roi_pct') is not None else (stats.get('est_roi_pct') or 0)):+.1f}% • Slab market value" if (stats.get("unsold_est_roi_pct") is not None or stats.get("est_roi_pct") is not None) else "Tracked current slab market value"), theme["accent"], theme["accent"]),
     ]
 
     pristine_item = next((b for b in (breakdown or []) if str(b.get("grade", "")).strip().lower() == "pristine 10" and int(b.get("count", 0)) > 0), None)
@@ -509,7 +509,7 @@ def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme
     f_profit = _load_font(14, bold=True)
 
     total_cost = sum(float(c.get("acquisition_cost") or 0) + float(c.get("grading_cost") or 0) + float(c.get("shipping_cost") or 0) for c in all_cards)
-    total_val = sum(float(c.get("sold_price") if c.get("status") == "Sold" and c.get("sold_price") is not None else (c.get("market_value") or 0)) for c in all_cards)
+    total_val = sum(float(c.get("sold_price") if c.get("status") == "Sold" and c.get("sold_price") is not None else (c.get("market_value") if c.get("market_value") is not None else (c.get("raw_market_value") or 0))) for c in all_cards)
     net_profit = total_val - total_cost
 
     extra_note = f" (showing top 4)" if len(all_cards) > 4 else ""
@@ -561,7 +561,7 @@ def generate_multi_cards_infographic(cards: list[dict], uploads_dir: Path, theme
         _draw_round_rect(draw, (x1 + 14, div_y + 40, min(x2 - 14, x1 + 14 + max(110, len(badge_txt) * 10 + 18)), div_y + 68), 8, fill=theme["card"], outline=theme["accent"], width=1)
         draw.text((x1 + 22, div_y + 45), badge_txt, font=f_grade, fill=theme["accent"])
 
-        val = c.get("sold_price") if c.get("status") == "Sold" and c.get("sold_price") is not None else c.get("market_value")
+        val = c.get("sold_price") if c.get("status") == "Sold" and c.get("sold_price") is not None else (c.get("market_value") if c.get("market_value") is not None else c.get("raw_market_value"))
         val_txt = _fmt_money(val) if val is not None else "N/A"
         cost = float(c.get("acquisition_cost") or 0) + float(c.get("grading_cost") or 0) + float(c.get("shipping_cost") or 0)
         draw.text((x1 + 14, div_y + 78), val_txt, font=f_val, fill=theme["gem"])

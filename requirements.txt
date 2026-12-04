@@ -9,4 +9,3 @@ playwright>=1.44.0
 pypdf
 pytesseract
 pdfplumber
-rapidocr-onnxruntime

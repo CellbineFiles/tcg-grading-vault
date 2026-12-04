@@ -3608,7 +3608,7 @@ body {
 .floating-feedback-btn {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  bottom: 74px;
   z-index: 1200;
   padding: 10px 16px;
   border-radius: 999px;

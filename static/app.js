@@ -258,7 +258,7 @@ const PAGE_HELP_CONTENT = {
   ],
   "versions": [
     {
-      title: "v0.94.1.0 — 16-Item Tester Feedback Rollup (Lightbox, Slab Photo OCR, Deduplication, Bulk Export & UI Fixes)",
+      title: "v0.94.1.2 — 16-Item Tester Feedback Rollup (Lightbox, Slab Photo OCR, Deduplication, Bulk Export & UI Fixes)",
       items: [
         "Open Folder & Image Deduplication: Explorer now opens in the foreground with the image selected (/select,), uploaded/downloaded images are deduplicated by SHA-256 hash, and unreferenced files are pruned on delete.",
         "Smart Slab Photo Import & Duplicate Fix: Fixed single-photo duplicate queueing in 1-photo mode, added Raw vs Graded Slab detection/selector (routing slab photos to cert slots), and prevented front slab images from pairing as backs.",
@@ -5821,7 +5821,7 @@ function initMultiLangFilter(dropdownId, btnId, menuId, selectedSet, onChange) {
   syncMultiLangDropdownUI(btnId, menuId, selectedSet);
 }
 
-const CURRENT_APP_VERSION = "0.94.1.0";
+const CURRENT_APP_VERSION = "0.94.1.2";
 const CURRENT_UPDATE_BULLETS = [
   "16-item tester feedback rollup: foreground Explorer folder select, SHA-256 image deduplication, and orphan pruning on delete.",
   "Slab photo auto-detection & routing to cert slots, single-photo duplicate fix, and OCR Cert # scanning in Pull Missing Certs.",

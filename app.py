@@ -6948,6 +6948,8 @@ def _card_effective_value(c: dict) -> float:
         return float(c["sold_price"])
     if c.get("market_value") is not None:
         return float(c["market_value"])
+    if c.get("raw_market_value") is not None:
+        return float(c["raw_market_value"])
     if c.get("initial_graded_value") is not None:
         return float(c["initial_graded_value"])
     if c.get("acquisition_cost") is not None:
@@ -6975,7 +6977,11 @@ def infographic_submission(sub_id: int, theme: str = "water"):
         "total_collective_cost": round(total_acq + total_grd + total_shp, 2),
         "total_sold_revenue": round(total_sold, 2),
         "realized_profit": round(realized_profit, 2),
-        "total_market_value_unsold": sub.get("total_market_value_unsold", 0.0),
+        "total_market_value_unsold": round(sum(
+            float(c["market_value"] if c.get("market_value") is not None else (c.get("raw_market_value") or 0))
+            for c in cards if c.get("status") != "Sold" and (c.get("market_value") is not None or c.get("raw_market_value") is not None)
+        ), 2),
+        "est_value_label": "EST. GRADED VALUE (UNSOLD)" if any(c.get("market_value") is not None for c in cards if c.get("status") != "Sold") else "EST. RAW VALUE (UNSOLD)",
         "realized_roi_pct": sub.get("realized_roi_pct"),
         "est_roi_pct": sub.get("est_roi_pct"),
         "overall_roi_pct": sub.get("overall_roi_pct"),
@@ -7266,7 +7272,7 @@ def _read_app_version() -> str:
         v = ver_file.read_text("utf-8").strip().lstrip("vV")
         if v:
             return v
-    return "0.94.1.0"
+    return "0.94.1.2"
 
 
 
