@@ -258,6 +258,17 @@ const PAGE_HELP_CONTENT = {
   ],
   "versions": [
     {
+      title: "v0.94.1.0 — 16-Item Tester Feedback Rollup (Lightbox, Slab Photo OCR, Deduplication, Bulk Export & UI Fixes)",
+      items: [
+        "Open Folder & Image Deduplication: Explorer now opens in the foreground with the image selected (/select,), uploaded/downloaded images are deduplicated by SHA-256 hash, and unreferenced files are pruned on delete.",
+        "Smart Slab Photo Import & Duplicate Fix: Fixed single-photo duplicate queueing in 1-photo mode, added Raw vs Graded Slab detection/selector (routing slab photos to cert slots), and prevented front slab images from pairing as backs.",
+        "Pull Missing Certs OCR: Scans uploaded slab front photos for Cert #s when no cert or link is entered yet.",
+        "Lightbox Zoom & Pan Polish: Enlarged the viewing frame, clicking while zoomed resets to 1x (second click flips), and dragging past the image edge no longer closes the viewer.",
+        "UI & Theme Polish: Viewport-aware info tooltips (never clipped), themed browser autofill & select dropdowns, raised floating Feedback button above About, and added 4 new Share Infographic themes.",
+        "Submission Power Tools: Added Listed status filter pill, multi-cert paste search (comma/space separated), Export Selected in Bulk Actions, and auto-Sold status when entering a Sold Price.",
+      ],
+    },
+    {
       title: "v0.94.0.5 — Google Form Auto-Submit & Streamlined Feedback Log",
       items: [
         "Automatic Google Form Submission: Tester feedback now automatically submits to your linked Google Form / Google Sheet in the background while also saving to the living chronological log.",
@@ -1728,6 +1739,7 @@ function applySubCardFilterAndSort() {
   else if (f === "not_submitted") list = list.filter((c) => c.status === "Not Submitted");
   else if (f === "in_grading") list = list.filter((c) => c.status === "In Grading");
   else if (f === "unsold") list = list.filter((c) => c.status === "Unsold");
+  else if (f === "listed") list = list.filter((c) => c.status === "Listed");
   else if (f === "hold") list = list.filter((c) => c.status === "Hold");
   else if (f === "sold") list = list.filter((c) => c.status === "Sold");
   else if (f === "has_cert") list = list.filter((c) => Boolean((c.cert_number || "").trim()));
@@ -1735,14 +1747,21 @@ function applySubCardFilterAndSort() {
   else if (f === "no_scan") list = list.filter((c) => !c.cert_front_image);
 
   if (q) {
-    list = list.filter((c) => {
-      const hay = [
-        c.card_name, c.set_name, c.card_number, c.card_year, c.language,
-        c.actual_grade, c.cert_number, c.status, c.notes, c.curated_date,
-      ].join(" ").toLowerCase();
-      const qNorm = q.replace(/^#+/, "").trim();
-      return hay.includes(q) || (qNorm && hay.includes(qNorm));
-    });
+    const tokens = q.split(/[\s,;\n]+/).map((t) => t.replace(/^#+/, "").trim()).filter(Boolean);
+    const isMultiCert = tokens.length >= 2 && tokens.every((t) => /^\d{5,14}$/.test(t));
+    if (isMultiCert) {
+      const certSet = new Set(tokens);
+      list = list.filter((c) => certSet.has((c.cert_number || "").trim().toLowerCase()));
+    } else {
+      list = list.filter((c) => {
+        const hay = [
+          c.card_name, c.set_name, c.card_number, c.card_year, c.language,
+          c.actual_grade, c.cert_number, c.status, c.notes, c.curated_date,
+        ].join(" ").toLowerCase();
+        const qNorm = q.replace(/^#+/, "").trim();
+        return hay.includes(q) || (qNorm && hay.includes(qNorm));
+      });
+    }
   }
 
   const statusOrder = { "In Grading": 1, "Unsold": 2, "Hold": 3, "Listed": 4, "Sold": 5 };
@@ -3410,6 +3429,7 @@ applyCardOpacity(localStorage.getItem("tcg_card_opacity") || "100");
       });
     });
     dz.addEventListener("drop", (e) => {
+      if (dz.id === "wiz-photo-dropzone" || dz.id === "wiz-unified-dropzone") return;
       const files = e.dataTransfer?.files;
       if (!files || !files.length) return;
       if (files.length >= 2 && (input.id === "wiz-raw-front" || input.id === "wiz-raw-back")) {
@@ -3746,6 +3766,28 @@ applyCardOpacity(localStorage.getItem("tcg_card_opacity") || "100");
   $("btn-card-showcase")?.addEventListener("click", () => {
     if (state.currentCardData) openStreamerShowcase([state.currentCardData], state.currentCardData.card_name);
   });
+
+  $("btn-bulk-export")?.addEventListener("click", () => {
+    const ids = state.selectedCardIds;
+    if (!ids.size) { showToast("Select at least one card first."); return; }
+    const cards = (state.currentSubCards || []).filter((c) => ids.has(c.id));
+    if (!cards.length) return;
+    const hdr = ["Card Name", "Year", "Set Name", "Card #", "Language", "Grade", "Cert #", "Status", "Acq Cost", "Grading Cost", "Shipping Cost", "Market Value", "Sold Price", "URL"];
+    const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = cards.map((c) => [
+      esc(c.card_name), esc(c.card_year), esc(c.set_name), esc(c.card_number),
+      esc(c.language), esc(c.actual_grade), esc(c.cert_number), esc(c.status),
+      c.acquisition_cost ?? 0, c.grading_cost ?? 0, c.shipping_cost ?? 0,
+      c.market_value ?? "", c.sold_price ?? "", esc(c.fanatics_url || c.cert_lookup_url || ""),
+    ].join(","));
+    const blob = new Blob([[hdr.join(","), ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `selected_cards_${cards.length}.csv`;
+    a.click();
+    showToast(`Exported ${cards.length} selected card(s) to CSV!`);
+  });
+
   $("btn-bulk-share-graphic")?.addEventListener("click", () => {
     const ids = Array.from(state.selectedCardIds);
     if (!ids.length) { showToast("Select one or more cards first."); return; }
@@ -4022,7 +4064,8 @@ $("btn-about-versions")?.addEventListener("click", () => {
   $("btn-pull-missing-certs").addEventListener("click", async () => {
     if (!state.currentSubId) return;
     let targets = (state.currentSubCards || []).filter(
-      (c) => c.cert_number && (!c.cert_front_image || !c.card_year || !c.set_name || !c.card_number)
+      (c) => (c.cert_number && (!c.cert_front_image || !c.card_year || !c.set_name || !c.card_number))
+        || (!c.cert_number && (c.cert_front_image || c.raw_front_image))
     );
     if (!targets.length) {
       const allWithCert = (state.currentSubCards || []).filter((c) => Boolean((c.cert_number || "").trim()));
@@ -4147,7 +4190,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
       const backUrl = p.back_index !== null && p.back_index !== undefined ? queuedWizardUrls[p.back_index] : "";
       card.innerHTML = `
         <div class="wiz-photo-pair-head">
-          <span>Card #${idx + 1}</span>
+          <span>Card #${idx + 1} <span class="pill" style="font-size:9.5px;padding:1px 6px;">${p.is_slab ? "SLAB" : "RAW"}</span></span>
           <div style="display:flex;gap:4px;">
             ${backUrl ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-act="swap" title="Swap Front & Back">⇄</button>` : ""}
             ${backUrl ? `<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;font-size:10.5px;" data-act="split" title="Split into 2 Front-Only cards">✂️</button>` : ""}
@@ -4211,10 +4254,12 @@ $("btn-about-versions")?.addEventListener("click", () => {
       return;
     }
     const mode = $("wiz-photo-pair-mode")?.value || "pair";
+    const cardType = $("wiz-photo-card-type")?.value || "auto";
     if ($("wiz-photo-queue-summary")) $("wiz-photo-queue-summary").textContent = `Analyzing ${queuedWizardPhotos.length} photos...`;
     try {
       const clsFd = new FormData();
       clsFd.append("mode", mode);
+      clsFd.append("card_type", cardType);
       for (const f of queuedWizardPhotos) clsFd.append("files", f);
       const clsRes = await apiJson("/api/classify-photo-sequence", { method: "POST", body: clsFd });
       queuedWizardPairs = clsRes.pairs || [];
@@ -4465,6 +4510,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
     });
   }
   $("wiz-photo-pair-mode")?.addEventListener("change", reclassifyWizardPhotoQueue);
+  $("wiz-photo-card-type")?.addEventListener("change", reclassifyWizardPhotoQueue);
   $("btn-wiz-clear-photos")?.addEventListener("click", clearWizardPhotoQueue);
 
   $("btn-wiz-import-photos")?.addEventListener("click", async () => {
@@ -4480,9 +4526,11 @@ $("btn-about-versions")?.addEventListener("click", () => {
     }
     const btn = $("btn-wiz-import-photos");
     btn.disabled = true;
+    const cardTypeChoice = $("wiz-photo-card-type")?.value || "auto";
     const pairs = (queuedWizardPairs || []).map((p) => ({
       front: queuedWizardPhotos[p.front_index],
       back: p.back_index !== null && p.back_index !== undefined ? queuedWizardPhotos[p.back_index] : null,
+      is_slab: cardTypeChoice === "slab" ? true : (cardTypeChoice === "raw" ? false : Boolean(p.is_slab)),
     })).filter((p) => p.front);
     if (!pairs.length) {
       btn.disabled = false;
@@ -4523,6 +4571,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
             const fd = new FormData();
             fd.append("card_name", `Card #${item.idx}`);
             if (defaultLang) fd.append("language", defaultLang);
+            fd.append("photo_target", item.is_slab ? "slab" : "raw");
             fd.append("raw_front", item.front);
             if (item.back) fd.append("raw_back", item.back);
             const created = await apiJson(`/api/submissions/${createdSubId}/cards`, {
@@ -4728,6 +4777,15 @@ $("btn-about-versions")?.addEventListener("click", () => {
       }
     });
   }
+
+  $("edit-sold-price")?.addEventListener("input", () => {
+    const raw = ($("edit-sold-price").value || "").trim();
+    const num = parseFloat(raw);
+    if (raw !== "" && !Number.isNaN(num) && num >= 0 && $("edit-status")) {
+      $("edit-status").value = "Sold";
+    }
+  });
+
   $("edit-fanatics-url").addEventListener("input", (e) => {
     const val = e.target.value.trim();
     const link = $("link-fanatics");
@@ -5358,7 +5416,11 @@ $("btn-about-versions")?.addEventListener("click", () => {
     setLightboxZoom(state.lightboxZoom + delta);
   }, { passive: false });
 
+  let _lbDownOnBackdrop = false;
+  let _lbJustDragged = false;
+
   scene.addEventListener("mousedown", (e) => {
+    _lbDownOnBackdrop = false;
     if (state.lightboxZoom <= 1) return;
     state.isPanning = true;
     state.panMoved = false;
@@ -5367,9 +5429,14 @@ $("btn-about-versions")?.addEventListener("click", () => {
     applyLightboxZoomTransform();
   });
 
+  $("lightbox").addEventListener("mousedown", (e) => {
+    _lbDownOnBackdrop = (e.target.id === "lightbox");
+  });
+
   window.addEventListener("mousemove", (e) => {
     if (!state.isPanning) return;
     state.panMoved = true;
+    _lbJustDragged = true;
     state.lightboxPanX = e.clientX - state.panStartX;
     state.lightboxPanY = e.clientY - state.panStartY;
     applyLightboxZoomTransform();
@@ -5379,17 +5446,24 @@ $("btn-about-versions")?.addEventListener("click", () => {
     if (state.isPanning) {
       state.isPanning = false;
       applyLightboxZoomTransform();
+      setTimeout(() => { _lbJustDragged = false; }, 60);
     }
   });
 
   scene.addEventListener("click", () => {
-    if (state.lightboxZoom === 1 && !state.panMoved) {
-      toggleLightboxSpin();
+    if (state.panMoved) {
+      state.panMoved = false;
+      return;
     }
-    state.panMoved = false;
+    if (state.lightboxZoom > 1) {
+      resetLightboxZoom();
+      return;
+    }
+    toggleLightboxSpin();
   });
   $("lightbox-close").addEventListener("click", () => ($("lightbox").style.display = "none"));
   $("lightbox").addEventListener("click", (e) => {
+    if (_lbJustDragged || !_lbDownOnBackdrop) return;
     if (e.target.id === "lightbox") $("lightbox").style.display = "none";
   });
   document.addEventListener("keydown", (e) => {
@@ -5451,6 +5525,35 @@ $("btn-about-versions")?.addEventListener("click", () => {
   };
   if ($("btn-refresh-stats")) {
   
+
+  // Global viewport-aware .info-tip handler (never clipped by cards or window edges)
+  const _gTip = $("global-info-tip");
+  if (_gTip) {
+    const showGlobalTip = (el) => {
+      const txt = el.getAttribute("data-tip") || "";
+      if (!txt) return;
+      _gTip.textContent = txt;
+      _gTip.style.display = "block";
+      const r = el.getBoundingClientRect();
+      const tw = _gTip.offsetWidth || 260;
+      const th = _gTip.offsetHeight || 60;
+      let left = r.left + r.width / 2 - tw / 2;
+      left = Math.max(12, Math.min(window.innerWidth - tw - 12, left));
+      let top = r.top - th - 10;
+      if (top < 10) top = Math.min(window.innerHeight - th - 10, r.bottom + 10);
+      _gTip.style.left = `${left}px`;
+      _gTip.style.top = `${top}px`;
+    };
+    document.addEventListener("mouseover", (e) => {
+      const tip = e.target.closest?.(".info-tip");
+      if (tip) showGlobalTip(tip);
+    });
+    document.addEventListener("mouseout", (e) => {
+      const tip = e.target.closest?.(".info-tip");
+      if (tip) _gTip.style.display = "none";
+    });
+  }
+
   // Tester Feedback & Pin Dropper
   let _feedbackPin = null;
   function getFeedbackPageContext() {
@@ -5718,10 +5821,12 @@ function initMultiLangFilter(dropdownId, btnId, menuId, selectedSet, onChange) {
   syncMultiLangDropdownUI(btnId, menuId, selectedSet);
 }
 
-const CURRENT_APP_VERSION = "0.94.0.5";
+const CURRENT_APP_VERSION = "0.94.1.0";
 const CURRENT_UPDATE_BULLETS = [
-  "Tester feedback now automatically submits directly to your linked Google Form / Google Sheet.",
-  "Streamlined Feedback modal with a single Download Log (.md) button and 'Your name / Discord handle (optional)' field (Discord webhook removed).",
+  "16-item tester feedback rollup: foreground Explorer folder select, SHA-256 image deduplication, and orphan pruning on delete.",
+  "Slab photo auto-detection & routing to cert slots, single-photo duplicate fix, and OCR Cert # scanning in Pull Missing Certs.",
+  "Larger Lightbox frame (click zoomed -> 1x, drag-out safe), viewport-aware tooltips, themed dropdowns/autofill, and raised Feedback button.",
+  "Added Export Selected in Bulk Actions, Listed filter pill, multi-cert paste search, auto-Sold on Sold Price entry, and 4 new Share themes.",
 ];
 
 async function openExternalUrl(url) {

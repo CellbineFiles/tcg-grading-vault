@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TCG Grading Tracker — Local Vault</title>
   <link rel="icon" type="image/x-icon" href="/static/vault.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=9405" />
+  <link rel="stylesheet" href="/static/styles.css?v=9410" />
 </head>
 <body>
   <div id="pokeball-bg-layer" aria-hidden="true"></div>
@@ -289,6 +289,11 @@
           <div id="wiz-photo-preview-grid" class="wiz-photo-preview-grid" style="display:none;"></div>
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <select id="wiz-photo-card-type" style="font-size:13px;padding:6px 10px;" title="Choose whether these photos are Raw cards or Graded Slabs">
+                <option value="auto">Auto-Detect (Raw vs Slab)</option>
+                <option value="raw">Raw Card Photos</option>
+                <option value="slab">Graded Slab Photos</option>
+              </select>
               <select id="wiz-photo-pair-mode" style="font-size:13px;padding:6px 10px;">
                 <option value="pair">Smart Pair Mode: Front + Back (auto-detects Front-Only cards)</option>
                 <option value="front_only">Front-Only Mode: 1 photo = 1 card</option>
@@ -479,7 +484,7 @@
         <div class="grade-breakdown-panel" id="detail-grade-breakdown" style="display:none;"></div>
 
         <div class="sub-search-bar sub-tools-row">
-          <input type="search" id="sub-card-search" placeholder="🔍 Search cards (name, set, #, language, grade, cert, status)..." />
+          <input type="search" id="sub-card-search" placeholder="🔍 Search cards or paste multiple Cert #s (comma/space separated)..." />
           <div class="multi-lang-dropdown" id="sub-lang-dropdown">
             <button type="button" class="sub-sort-select multi-lang-btn" id="sub-lang-btn" title="Filter by one or more languages">🌐 All Languages ▾</button>
             <div class="multi-lang-menu" id="sub-lang-menu" style="display:none;"></div>
@@ -505,6 +510,7 @@
           <button type="button" class="filter-pill" data-filter="not_submitted">Not Submitted</button>
           <button type="button" class="filter-pill" data-filter="in_grading">In Grading</button>
           <button type="button" class="filter-pill" data-filter="unsold">Unsold</button>
+          <button type="button" class="filter-pill" data-filter="listed">Listed</button>
           <button type="button" class="filter-pill" data-filter="hold">Hold</button>
           <button type="button" class="filter-pill" data-filter="sold">Sold</button>
           <button type="button" class="filter-pill" data-filter="has_cert">Has Cert</button>
@@ -540,6 +546,7 @@
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-duplicate">📋 Duplicate Selected</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-showcase">🎥 Stream Showcase</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-share-graphic">📤 Share Graphic</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-export">📥 Export Selected</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-bulk-move">📦 Move Selected</button>
             <button type="button" class="btn btn-danger btn-sm" id="btn-bulk-delete">🗑️ Delete Selected</button>
           </div>
@@ -954,6 +961,10 @@
           <button type="button" class="share-theme-btn" data-share-theme="fighting" title="Fighting Theme" style="background:#ea580c;">🥊</button>
           <button type="button" class="share-theme-btn" data-share-theme="dark" title="Dark Theme" style="background:#1e293b;">🌙</button>
           <button type="button" class="share-theme-btn" data-share-theme="light" title="Steel Blue Theme" style="background:#3b82f6;">❄️</button>
+          <button type="button" class="share-theme-btn" data-share-theme="christmas" title="Christmas Theme" style="background:#166534;">🎄</button>
+          <button type="button" class="share-theme-btn" data-share-theme="pristine_gold" title="Pristine Gold Theme" style="background:#d97706;">🏆</button>
+          <button type="button" class="share-theme-btn" data-share-theme="cosmic_holo" title="Cosmic Holo Theme" style="background:#db2777;">✨</button>
+          <button type="button" class="share-theme-btn" data-share-theme="crimson_noir" title="Crimson Noir Theme" style="background:#be123c;">🩸</button>
         </div>
         <div style="display:flex;gap:10px;align-items:center;margin-left:auto;">
           <button type="button" class="btn btn-secondary" id="btn-copy-infographic">📋 Copy Image</button>
@@ -1473,7 +1484,7 @@
 
 
   <footer class="app-footer">
-    <span>TCG Grading Vault • <strong>v0.94.0.5</strong></span>
+    <span>TCG Grading Vault • <strong>v0.94.1.0</strong></span>
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-top" style="font-size:12px;">↑ Back to Top</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-about" style="font-size:12px;">👤 About &amp; Contact</button>
@@ -1485,7 +1496,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div class="panel-header" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.0.5</span>
+          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.1.0</span>
           <h3 style="margin:0;">TCG Grading Vault</h3>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-about">✕</button>
@@ -1498,7 +1509,7 @@
         <div style="font-size:13px;line-height:1.7;">
           <div>📧 Email: <a href="mailto:Cellbinefiles@gmail.com" style="color:var(--primary);font-weight:600;">Cellbinefiles@gmail.com</a></div>
           <div>💬 Discord: <strong>@dots0576</strong></div>
-          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.0.5</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
+          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.1.0</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
         </div>
       </div>
       <div id="update-check-box" style="display:none;margin:8px 0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;"></div>
@@ -1724,6 +1735,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=9405"></script>
+  <script src="/static/app.js?v=9410"></script>
+  <div id="global-info-tip" class="global-info-tip" style="display:none;"></div>
 </body>
 </html>

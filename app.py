@@ -317,17 +317,25 @@ except Exception as _e:
     print(f"[TCG Vault] Database check warning: {_e}")
 
 
+def save_bytes_dedup(content: bytes, subdir: Path, ext: str = ".jpg") -> str:
+    if not content:
+        return ""
+    import hashlib as _hl
+    digest = _hl.sha256(content).hexdigest()[:24]
+    filename = f"{digest}{ext}"
+    dest = subdir / filename
+    if not dest.exists():
+        dest.write_bytes(content)
+    return f"{subdir.name}/{filename}"
+
+
 def copy_local_upload(rel_path: str) -> str:
     if not rel_path or rel_path.startswith("http"):
         return rel_path or ""
     src = UPLOADS_DIR / rel_path
     if not src.exists() or not src.is_file():
         return ""
-    ext = src.suffix or ".webp"
-    new_name = f"{uuid.uuid4().hex}{ext}"
-    dest = src.parent / new_name
-    shutil.copy2(src, dest)
-    return f"{src.parent.name}/{new_name}"
+    return rel_path
 
 
 def save_upload_file(upload: Optional[UploadFile], subdir: Path) -> str:
@@ -340,35 +348,77 @@ def save_upload_file(upload: Optional[UploadFile], subdir: Path) -> str:
     if ext not in {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}:
         ext = ".jpg"
 
-    # For raw card uploads, re-encode at full original resolution to optimized WebP (~75% smaller)
     if subdir == RAW_UPLOADS_DIR:
         try:
             im = Image.open(io.BytesIO(content))
             im = ImageOps.exif_transpose(im)
             if im.mode not in ("RGB", "RGBA"):
                 im = im.convert("RGB")
-            filename = f"{uuid.uuid4().hex}.webp"
-            dest = subdir / filename
-            im.save(dest, format="WEBP", quality=85, method=6)
-            return f"{subdir.name}/{filename}"
+            buf = io.BytesIO()
+            im.save(buf, format="WEBP", quality=85, method=6)
+            return save_bytes_dedup(buf.getvalue(), subdir, ".webp")
         except Exception:
             pass
 
-    filename = f"{uuid.uuid4().hex}{ext}"
-    dest = subdir / filename
-    dest.write_bytes(content)
-    return f"{subdir.name}/{filename}"
+    return save_bytes_dedup(content, subdir, ext)
 
 
 def delete_upload_if_local(rel_path: str) -> None:
     if not rel_path or rel_path.startswith("http"):
         return
+    try:
+        conn = get_db()
+        try:
+            cnt = conn.execute(
+                """
+                SELECT COUNT(*) FROM cards
+                WHERE raw_front_image = ? OR raw_back_image = ? OR cert_front_image = ? OR cert_back_image = ?
+                """,
+                (rel_path, rel_path, rel_path, rel_path),
+            ).fetchone()[0]
+        finally:
+            conn.close()
+        if cnt > 0:
+            return
+    except Exception:
+        pass
     target = UPLOADS_DIR / rel_path
     if target.exists() and target.is_file():
         try:
             target.unlink()
         except OSError:
             pass
+
+
+def cleanup_orphan_uploads() -> int:
+    removed = 0
+    try:
+        conn = get_db()
+        try:
+            rows = conn.execute("SELECT raw_front_image, raw_back_image, cert_front_image, cert_back_image FROM cards").fetchall()
+        finally:
+            conn.close()
+        referenced = set()
+        for r in rows:
+            for col in ("raw_front_image", "raw_back_image", "cert_front_image", "cert_back_image"):
+                val = (r[col] or "").strip()
+                if val and not val.startswith("http"):
+                    referenced.add(val)
+        for sub in (RAW_UPLOADS_DIR, CERT_UPLOADS_DIR):
+            if not sub.exists():
+                continue
+            for p in sub.iterdir():
+                if p.is_file():
+                    rel = f"{sub.name}/{p.name}"
+                    if rel not in referenced:
+                        try:
+                            p.unlink()
+                            removed += 1
+                        except OSError:
+                            pass
+    except Exception:
+        pass
+    return removed
 
 
 def extract_cert_number(raw_cert: str) -> str:
@@ -2465,6 +2515,7 @@ def delete_submission(sub_id: int):
                 delete_upload_if_local(c[col])
         conn.execute("DELETE FROM submissions WHERE id = ?", (sub_id,))
         conn.commit()
+        cleanup_orphan_uploads()
         return {"deleted": True}
     finally:
         conn.close()
@@ -2490,6 +2541,7 @@ def add_card_to_submission(
     pred_overall: str = Form(""),
     notes: str = Form(""),
     quantity: int = Form(1),
+    photo_target: str = Form("raw"),
     raw_front: Optional[UploadFile] = File(None),
     raw_back: Optional[UploadFile] = File(None),
 ):
@@ -2499,15 +2551,21 @@ def add_card_to_submission(
         if not sub:
             raise HTTPException(status_code=404, detail="Submission not found.")
 
-        raw_front_path = save_upload_file(raw_front, RAW_UPLOADS_DIR)
-        raw_back_path = save_upload_file(raw_back, RAW_UPLOADS_DIR)
+        if (photo_target or "").strip().lower() == "slab":
+            raw_front_path = ""
+            raw_back_path = ""
+            cert_front_path = save_upload_file(raw_front, CERT_UPLOADS_DIR)
+            cert_back_path = save_upload_file(raw_back, CERT_UPLOADS_DIR)
+        else:
+            raw_front_path = save_upload_file(raw_front, RAW_UPLOADS_DIR)
+            raw_back_path = save_upload_file(raw_back, RAW_UPLOADS_DIR)
+            cert_front_path = ""
+            cert_back_path = ""
         use_name = card_name.strip()
         use_year = card_year.strip()
         use_set = set_name.strip()
         use_num = card_number.strip()
         use_grade = ""
-        cert_front_path = ""
-        cert_back_path = ""
         cert_clean = extract_cert_number(cert_number)
         link_clean = fanatics_url.strip()
 
@@ -2999,6 +3057,28 @@ def download_psa_zip_scans(zip_url: str, cert_number: str) -> tuple[str, str]:
     return saved_front, saved_back
 
 
+def _ocr_cert_number_from_image(rel_path: str) -> str:
+    if not rel_path or rel_path.startswith("http"):
+        return ""
+    target = UPLOADS_DIR / rel_path
+    if not target.exists() or not target.is_file():
+        return ""
+    try:
+        with Image.open(target) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            w, h = im.size
+            top_crop = im.crop((0, 0, w, max(60, int(h * 0.34))))
+            txt = ""
+            if TESSERACT_AVAILABLE and pytesseract:
+                txt = pytesseract.image_to_string(top_crop, config="--psm 6") or ""
+                if not re.search(r"\b\d{7,12}\b", txt):
+                    txt += " " + (pytesseract.image_to_string(im, config="--psm 6") or "")
+            m = re.search(r"(?:Cert\s*#?\s*:?\s*|#\s*)?(\d{7,12})\b", txt, re.I)
+            return m.group(1) if m else ""
+    except Exception:
+        return ""
+
+
 @app.post("/api/cards/{card_id}/fetch-cert")
 def fetch_card_cert(card_id: int, payload: CertFetchRequest):
     conn = get_db()
@@ -3028,6 +3108,12 @@ def fetch_card_cert(card_id: int, payload: CertFetchRequest):
                     ),
                 )
         cert_num = extract_cert_number(raw_input_cert)
+        if not cert_num:
+            for cand_img in (card["cert_front_image"], card["raw_front_image"]):
+                if cand_img:
+                    cert_num = _ocr_cert_number_from_image(cand_img)
+                    if cert_num:
+                        break
         cert_changed = bool(cert_num) and cert_num != (card["cert_number"] or "").strip()
         company = payload.company or card["submission_company"]
 
@@ -3598,10 +3684,42 @@ async def classify_raw_pair_endpoint(files: list[UploadFile] = File(...)):
     return {"front_index": front_idx, "back_index": back_idx}
 
 
+def _is_slab_image(img_bytes: bytes, filename: str = "") -> bool:
+    fn = (filename or "").lower()
+    if any(k in fn for k in ("slab", "psa", "cgc", "bgs", "beckett", "tag", "cert")):
+        return True
+    try:
+        with Image.open(io.BytesIO(img_bytes)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB").resize((96, 144), Image.Resampling.BILINEAR)
+            px = im.load()
+            w, h = im.size
+            top_red = 0
+            top_white = 0
+            top_dark = 0
+            top_total = w * 32
+            for y in range(32):
+                for x in range(w):
+                    r, g, b = px[x, y]
+                    if r > 150 and g < 85 and b < 85:
+                        top_red += 1
+                    elif r > 205 and g > 205 and b > 205:
+                        top_white += 1
+                    elif r < 55 and g < 55 and b < 65:
+                        top_dark += 1
+            if (top_red / max(1, top_total)) > 0.08 and (top_white / max(1, top_total)) > 0.18:
+                return True
+            if (top_dark / max(1, top_total)) > 0.25 and (top_white / max(1, top_total)) > 0.12:
+                return True
+    except Exception:
+        pass
+    return False
+
+
 @app.post("/api/classify-photo-sequence")
 async def classify_photo_sequence_endpoint(
     files: list[UploadFile] = File(...),
     mode: str = Form("pair"),
+    card_type: str = Form("auto"),
 ):
     """
     Classifies a sequence of uploaded card photos into Front/Back pairs or Front-Only cards.
@@ -3613,16 +3731,19 @@ async def classify_photo_sequence_endpoint(
     """
     BACK_THRESHOLD = 25.0
     scores = []
+    slab_flags = []
     for f in files:
         b = await f.read()
         scores.append(round(score_pokemon_card_back(b, f.filename or ""), 2))
+        is_sl = (card_type == "slab") or (card_type == "auto" and _is_slab_image(b, f.filename or ""))
+        slab_flags.append(is_sl)
 
     n = len(scores)
     pairs = []
     if mode == "front_only":
         for i in range(n):
-            pairs.append({"front_index": i, "back_index": None})
-        return {"pairs": pairs, "scores": scores}
+            pairs.append({"front_index": i, "back_index": None, "is_slab": slab_flags[i]})
+        return {"pairs": pairs, "scores": scores, "slab_flags": slab_flags}
 
     i = 0
     while i < n:
@@ -3630,30 +3751,30 @@ async def classify_photo_sequence_endpoint(
             s0, s1 = scores[i], scores[i + 1]
             b0, b1 = s0 >= BACK_THRESHOLD, s1 >= BACK_THRESHOLD
             if not b0 and b1:
-                pairs.append({"front_index": i, "back_index": i + 1})
+                pairs.append({"front_index": i, "back_index": i + 1, "is_slab": slab_flags[i]})
                 i += 2
             elif b0 and not b1:
-                pairs.append({"front_index": i + 1, "back_index": i})
+                pairs.append({"front_index": i + 1, "back_index": i, "is_slab": slab_flags[i + 1]})
                 i += 2
             elif not b0 and not b1:
                 # If one is noticeably more back-like than the other, pair them; otherwise both are Front-Only!
-                if abs(s1 - s0) >= 12.0 and max(s0, s1) >= 18.0:
+                if not (slab_flags[i] and slab_flags[i + 1]) and abs(s1 - s0) >= 12.0 and max(s0, s1) >= 18.0:
                     if s1 >= s0:
-                        pairs.append({"front_index": i, "back_index": i + 1})
+                        pairs.append({"front_index": i, "back_index": i + 1, "is_slab": slab_flags[i]})
                     else:
-                        pairs.append({"front_index": i + 1, "back_index": i})
+                        pairs.append({"front_index": i + 1, "back_index": i, "is_slab": slab_flags[i + 1]})
                     i += 2
                 else:
-                    pairs.append({"front_index": i, "back_index": None})
+                    pairs.append({"front_index": i, "back_index": None, "is_slab": slab_flags[i]})
                     i += 1
             else:
                 if s1 >= s0:
-                    pairs.append({"front_index": i, "back_index": i + 1})
+                    pairs.append({"front_index": i, "back_index": i + 1, "is_slab": slab_flags[i]})
                 else:
-                    pairs.append({"front_index": i + 1, "back_index": i})
+                    pairs.append({"front_index": i + 1, "back_index": i, "is_slab": slab_flags[i + 1]})
                 i += 2
         else:
-            pairs.append({"front_index": i, "back_index": None})
+            pairs.append({"front_index": i, "back_index": None, "is_slab": slab_flags[i]})
             i += 1
     return {"pairs": pairs, "scores": scores}
 
@@ -3736,7 +3857,7 @@ def open_local_path(req: OpenLocalPathRequest):
     try:
         if sys.platform.startswith("win"):
             if req.mode == "folder":
-                subprocess.Popen(["explorer", "/select,", str(target)])
+                subprocess.Popen(f'explorer.exe /select,"{str(target)}"', shell=True)
             else:
                 try:
                     os.startfile(str(target))
@@ -6792,6 +6913,7 @@ def bulk_delete_cards(req: BulkDeleteRequest):
                 delete_upload_if_local(r[col])
         cur = conn.execute(f"DELETE FROM cards WHERE id IN ({placeholders})", req.card_ids)
         conn.commit()
+        cleanup_orphan_uploads()
         return {"deleted_count": cur.rowcount}
     finally:
         conn.close()
@@ -6808,6 +6930,7 @@ def delete_card(card_id: int):
             delete_upload_if_local(card[col])
         conn.execute("DELETE FROM cards WHERE id = ?", (card_id,))
         conn.commit()
+        cleanup_orphan_uploads()
         return {"deleted": True}
     finally:
         conn.close()
@@ -7143,7 +7266,7 @@ def _read_app_version() -> str:
         v = ver_file.read_text("utf-8").strip().lstrip("vV")
         if v:
             return v
-    return "0.94.0.5"
+    return "0.94.1.0"
 
 
 

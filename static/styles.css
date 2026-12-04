@@ -1775,7 +1775,7 @@ body {
   transition: opacity 0.14s ease;
   z-index: 300;
 }
-.info-tip:hover::after {
+.info-tip-disabled:hover::after {
   opacity: 1;
   visibility: visible;
 }
@@ -2041,7 +2041,7 @@ body {
 .floating-progress-card {
   position: fixed;
   right: 20px;
-  bottom: 20px;
+  bottom: 68px;
   width: 350px;
   max-width: calc(100vw - 32px);
   z-index: 950;
@@ -3659,4 +3659,49 @@ body {
   background: var(--surface-2);
   border: 1px solid var(--border);
   font-size: 12px;
+}
+
+/* Global viewport-aware tooltip (never clipped by cards or window edges) */
+.global-info-tip {
+  position: fixed;
+  z-index: 9999;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 9px 12px;
+  border-radius: 9px;
+  background: var(--surface, #0f172a);
+  color: var(--text, #f8fafc);
+  border: 1.5px solid var(--primary);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  white-space: normal;
+}
+
+/* Preserve active theme colors on browser autofill & native select dropdowns */
+:root { color-scheme: dark; }
+html[data-theme="light"] { color-scheme: light; }
+select, select option {
+  background-color: var(--surface-2, #1e293b);
+  color: var(--text, #f1f5f9);
+}
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-2, #18233a) inset !important;
+  -webkit-text-fill-color: var(--text, #f1f5f9) !important;
+  caret-color: var(--text, #f1f5f9) !important;
+  transition: background-color 99999s ease-in-out 0s;
+}
+
+/* Larger Lightbox viewing frame */
+.lightbox-stage {
+  width: min(92vw, 780px) !important;
+  max-width: 92vw !important;
+}
+.card-3d-scene {
+  width: min(86vw, 660px) !important;
+  height: min(80vh, 840px) !important;
 }

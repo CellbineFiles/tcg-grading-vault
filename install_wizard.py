@@ -9,7 +9,7 @@ from tkinter import filedialog, messagebox, ttk
 
 SOURCE_DIR = Path(__file__).resolve().parent
 _VER_FILE = SOURCE_DIR / "version.txt"
-APP_VERSION = _VER_FILE.read_text("utf-8").strip() if _VER_FILE.exists() else "0.94.0.5"
+APP_VERSION = _VER_FILE.read_text("utf-8").strip() if _VER_FILE.exists() else "0.94.1.0"
 ICON_NAME = "static/vault.ico"
 
 
