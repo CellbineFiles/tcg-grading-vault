@@ -520,9 +520,15 @@ class InstallerWizard:
             kwargs["creationflags"] = 0x08000000
         proc = subprocess.Popen(cmd, **kwargs)
         assert proc.stdout is not None
+        if not hasattr(self, "_recent_logs"):
+            self._recent_logs = []
         for line in proc.stdout:
-            if line.strip():
-                self.log(line.rstrip())
+            s = line.rstrip()
+            if s.strip():
+                self._recent_logs.append(s)
+                if len(self._recent_logs) > 40:
+                    self._recent_logs = self._recent_logs[-40:]
+                self.log(s)
         return proc.wait()
 
     def copy_app_to_target(self, target_dir: Path):
@@ -594,39 +600,63 @@ class InstallerWizard:
             venv_py = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
             req_file = target_dir / "requirements.txt"
 
-            if not venv_py.exists():
+            self._recent_logs = []
+            use_py = venv_py
+            pip_extra = []
+
+            pyvenv_cfg = venv_dir / "pyvenv.cfg"
+            if not venv_py.exists() or not pyvenv_cfg.exists():
+                if venv_dir.exists():
+                    self.log("Removing incomplete .venv (missing pyvenv.cfg)...")
+                    shutil.rmtree(venv_dir, ignore_errors=True)
                 self.set_status("Step 2/5: Creating virtual environment (.venv)...", 22)
                 self.log("Creating .venv...")
                 rc = self.run_cmd([sys.executable, "-m", "venv", str(venv_dir)], target_dir)
-                if rc != 0:
-                    raise RuntimeError("Failed to create .venv.")
+                if rc != 0 or not venv_py.exists() or not pyvenv_cfg.exists():
+                    self.log("Standard venv failed or missing pyvenv.cfg; retrying with --copies...")
+                    shutil.rmtree(venv_dir, ignore_errors=True)
+                    rc = self.run_cmd([sys.executable, "-m", "venv", "--copies", str(venv_dir)], target_dir)
             else:
-                self.set_status("Step 2/5: Using existing .venv...", 25)
-                self.log("Using existing .venv...")
+                self.set_status("Step 2/5: Verifying existing .venv...", 25)
+                self.log("Verifying existing .venv...")
+                if self.run_cmd([str(venv_py), "-m", "pip", "--version"], target_dir) != 0:
+                    self.log("Existing .venv pip is broken; repairing with ensurepip...")
+                    if self.run_cmd([str(venv_py), "-m", "ensurepip", "--upgrade"], target_dir) != 0:
+                        self.log("Rebuilding corrupted .venv...")
+                        shutil.rmtree(venv_dir, ignore_errors=True)
+                        self.run_cmd([sys.executable, "-m", "venv", "--copies", str(venv_dir)], target_dir)
+
+            # Final check on .venv health + pyvenv.cfg; if Windows Store Python venv is broken, delete broken .venv & use system Python (--user)
+            if not venv_py.exists() or not pyvenv_cfg.exists() or self.run_cmd([str(venv_py), "-m", "pip", "--version"], target_dir) != 0:
+                self.log("Warning: .venv unavailable on this Python build; cleaning up .venv and using system Python (--user) instead.")
+                shutil.rmtree(venv_dir, ignore_errors=True)
+                use_py = Path(sys.executable)
+                pip_extra = ["--user"]
 
             self.set_status("Step 3/5: Installing/updating Python packages...", 42)
             self.log("Installing packages from requirements.txt...")
-            self.run_cmd([str(venv_py), "-m", "pip", "install", "--upgrade", "pip"], target_dir)
-            rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "--prefer-binary", "-r", str(req_file)], target_dir)
+            self.run_cmd([str(use_py), "-m", "pip", "install", *pip_extra, "--upgrade", "pip"], target_dir)
+            rc = self.run_cmd([str(use_py), "-m", "pip", "install", *pip_extra, "--prefer-binary", "-r", str(req_file)], target_dir)
             if rc != 0:
                 self.log("Batch pip install failed; retrying core packages one by one...")
                 pkgs = [ln.strip() for ln in req_file.read_text("utf-8").splitlines() if ln.strip() and not ln.strip().startswith("#")]
                 failed_pkgs = []
                 for pkg in pkgs:
-                    p_rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "--prefer-binary", pkg], target_dir)
+                    p_rc = self.run_cmd([str(use_py), "-m", "pip", "install", *pip_extra, "--prefer-binary", pkg], target_dir)
                     if p_rc != 0:
                         failed_pkgs.append(pkg)
                 if failed_pkgs:
-                    raise RuntimeError(f"pip install failed for: {', '.join(failed_pkgs)}")
+                    tail_err = "\n".join((self._recent_logs or [])[-6:])
+                    raise RuntimeError(f"pip install failed for: {', '.join(failed_pkgs)}\n\nDetails:\n{tail_err}")
             # Optional enhanced OCR (non-fatal if unavailable on this Python/Windows build)
-            opt_rc = self.run_cmd([str(venv_py), "-m", "pip", "install", "--prefer-binary", "rapidocr-onnxruntime"], target_dir)
+            opt_rc = self.run_cmd([str(use_py), "-m", "pip", "install", *pip_extra, "--prefer-binary", "rapidocr-onnxruntime"], target_dir)
             if opt_rc != 0:
                 self.log("Note: Optional rapidocr-onnxruntime skipped (Tesseract OCR will be used instead).")
 
             if self.install_pw_var.get():
                 self.set_status("Step 4/5: Installing Playwright Chromium browser...", 72)
                 self.log("Installing Chromium for Playwright...")
-                rc = self.run_cmd([str(venv_py), "-m", "playwright", "install", "chromium"], target_dir)
+                rc = self.run_cmd([str(use_py), "-m", "playwright", "install", "chromium"], target_dir)
                 if rc != 0:
                     self.log("Warning: Playwright Chromium install returned non-zero; you can retry later.")
 
@@ -636,8 +666,8 @@ class InstallerWizard:
                     sc_list = create_windows_shortcuts(target_dir, create_desktop=self.create_shortcut_var.get())
                     for sc in sc_list:
                         self.log(f"Created shortcut: {sc}")
-                except Exception as exc:
-                    self.log(f"Shortcut warning: {exc}")
+                except Exception as sc_exc:
+                    self.log(f"Shortcut warning: {sc_exc}")
                 ok_reg, info_reg = register_windows_uninstaller(target_dir)
                 self.log(info_reg if ok_reg else f"Uninstaller registry note: {info_reg}")
 
@@ -646,18 +676,25 @@ class InstallerWizard:
             self.root.after(0, self.refresh_status_and_reqs)
             self.root.after(0, lambda: self.btn_launch.configure(state="normal"))
         except Exception as exc:
-            self.set_status(f"Setup failed: {exc}", None)
-            self.log(f"ERROR: {exc}")
-            self.root.after(0, lambda: messagebox.showerror("Setup Error", str(exc)))
+            err_msg = str(exc)
+            try:
+                (target_dir / "install_error.log").write_text("\n".join(self._recent_logs or [err_msg]), encoding="utf-8")
+            except Exception:
+                pass
+            self.set_status(f"Setup failed: {err_msg.splitlines()[0]}", None)
+            self.log(f"ERROR: {err_msg}")
+            self.root.after(0, lambda m=err_msg: messagebox.showerror("Setup Error", m))
         finally:
             self.running = False
             self.root.after(0, lambda: self.btn_install.configure(state="normal"))
 
     def launch_app(self):
         target_dir = getattr(self, "installed_dir", Path(self.install_dir_var.get().strip() or str(SOURCE_DIR)))
-        venv_pythonw = target_dir / ".venv" / ("Scripts/pythonw.exe" if os.name == "nt" else "bin/python")
-        venv_python = target_dir / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-        exe = venv_pythonw if venv_pythonw.exists() else venv_python
+        venv_dir = target_dir / ".venv"
+        venv_ok = (venv_dir / "pyvenv.cfg").exists()
+        venv_pythonw = venv_dir / ("Scripts/pythonw.exe" if os.name == "nt" else "bin/python")
+        venv_python = venv_dir / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        exe = (venv_pythonw if venv_pythonw.exists() else venv_python) if venv_ok else Path(sys.executable)
         if exe.exists():
             subprocess.Popen([str(exe), str(target_dir / "run.py")], cwd=str(target_dir))
         elif os.name == "nt" and (target_dir / "start.bat").exists():

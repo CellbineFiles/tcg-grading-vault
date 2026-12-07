@@ -2230,6 +2230,28 @@ def export_submission_bundle(sub_id: int, save_to_shared: bool = False):
     )
 
 
+
+@app.post("/api/submissions/sync-shared")
+def sync_shared_folder_endpoint():
+    SHARED_SUBS_DIR.mkdir(parents=True, exist_ok=True)
+    conn = get_db()
+    try:
+        imported = sync_shared_submissions_folder(conn)
+        non_bundle_files = []
+        for entry in sorted(SHARED_SUBS_DIR.iterdir()):
+            if entry.name.startswith(".") or entry.name == "imported":
+                continue
+            if entry.is_file() and not entry.name.lower().endswith(".zip"):
+                non_bundle_files.append(entry.name)
+        return {
+            "imported_count": len(imported),
+            "imported": imported,
+            "non_bundle_files": non_bundle_files,
+        }
+    finally:
+        conn.close()
+
+
 @app.get("/api/shared-submissions")
 def list_shared_submissions():
     SHARED_SUBS_DIR.mkdir(parents=True, exist_ok=True)
@@ -5385,7 +5407,7 @@ def parse_smart_submission_doc(raw_bytes: bytes, filename: str, company: str) ->
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
 
     # 0. Guard against eBay Paid & Shipped CSVs
-    if any("Order Number" in ln and "Item Title" in ln and "Sold For" in ln for ln in lines[:6]):
+    if any(("Order Number" in ln and "Item Title" in ln and "Sold For" in ln) or ("Listing title" in ln and "eBay item ID" in ln and "Net sales" in ln) for ln in lines[:25]):
         raise HTTPException(
             status_code=400,
             detail="This is an eBay Paid & Shipped CSV — please use the '🧾 eBay Sales' button in the top bar instead.",
@@ -5713,21 +5735,65 @@ def _normalize_ebay_date(val: str) -> str:
 def parse_ebay_paid_shipped_csv(raw_bytes: bytes) -> list[dict]:
     text = raw_bytes.decode("utf-8-sig", errors="ignore")
     lines = text.splitlines()
-    # Find actual header line containing "Order Number" and "Item Title"
+
     hdr_idx = -1
+    is_listings_report = False
     for i, ln in enumerate(lines):
         if "Order Number" in ln and "Item Title" in ln and "Sold For" in ln:
             hdr_idx = i
             break
+        if "Listing title" in ln and "eBay item ID" in ln and "Net sales" in ln:
+            hdr_idx = i
+            is_listings_report = True
+            break
     if hdr_idx == -1:
         return []
+
     reader = csv.DictReader(io.StringIO("\n".join(lines[hdr_idx:])))
     items = []
+    if is_listings_report:
+        for row in reader:
+            title = (row.get("Listing title") or "").strip()
+            item_num = (row.get("eBay item ID") or "").strip()
+            if not title or not item_num:
+                continue
+            qty_raw = int(float(row.get("Quantity sold") or 1) or 1)
+            qty = max(1, qty_raw)
+            item_sales = _parse_money_str(row.get("Item sales") or "")
+            ship_buyer = _parse_money_str(row.get("Shipping and handling paid by buyer to you") or "")
+            selling_costs = _parse_money_str(row.get("Total selling costs") or "")
+            net_sales_total = _parse_money_str(row.get("Net sales (Net of taxes and selling costs)") or "")
+            tax_buyer = _parse_money_str(row.get("Taxes and government fees paid by buyer to eBay") or "") + _parse_money_str(row.get("Taxes and government fees paid by buyer to you") or "")
+            gross_ex_tax = round(item_sales + ship_buyer, 2)
+            if gross_ex_tax <= 0 and net_sales_total > 0:
+                gross_ex_tax = round(net_sales_total + selling_costs, 2)
+            unit_sold = round(gross_ex_tax / qty, 2)
+            unit_fees = round(selling_costs / qty, 2)
+            unit_net = round(net_sales_total / qty, 2) if net_sales_total else round(unit_sold - unit_fees, 2)
+            unit_ship = round(ship_buyer / qty, 2)
+            unit_tax = round(tax_buyer / qty, 2)
+            m_cert = re.search(r"\b(?:PSA|CGC|BGS|TAG)\s*(?:#)?\s*(\d{6,12})\b", title, re.I)
+            emit_cnt = min(qty, 50)
+            for _ in range(emit_cnt):
+                items.append({
+                    "order_number": "",
+                    "item_number": item_num,
+                    "item_title": title,
+                    "sold_for": unit_sold,
+                    "selling_fees": unit_fees,
+                    "net_sales": unit_net,
+                    "shipping_collected": unit_ship,
+                    "ebay_tax": unit_tax,
+                    "sale_date": "",
+                    "quantity": 1,
+                    "detected_cert": m_cert.group(1) if m_cert else "",
+                })
+        return items
+
     for row in reader:
         item_num = (row.get("Item Number") or "").strip()
         title = (row.get("Item Title") or "").strip()
         order_num = (row.get("Order Number") or "").strip()
-        # Skip blank lines, footer lines, and combined-order summary rows (where Item Number is blank)
         if not item_num or not title or not order_num:
             continue
         sold_for = _parse_money_str(row.get("Sold For") or "")
@@ -5741,6 +5807,8 @@ def parse_ebay_paid_shipped_csv(raw_bytes: bytes) -> list[dict]:
             "item_number": item_num,
             "item_title": title,
             "sold_for": sold_for,
+            "selling_fees": 0.0,
+            "net_sales": sold_for,
             "shipping_collected": ship_chg,
             "ebay_tax": ebay_tax,
             "sale_date": sale_date,
@@ -5751,7 +5819,11 @@ def parse_ebay_paid_shipped_csv(raw_bytes: bytes) -> list[dict]:
 
 
 @app.post("/api/ebay/import-sales")
-async def import_ebay_sales(file: UploadFile = File(...), preview_only: str = Form("true")):
+async def import_ebay_sales(
+    file: UploadFile = File(...),
+    preview_only: str = Form("true"),
+    submission_id: Optional[int] = Form(None),
+):
     raw_bytes = await file.read()
     items = parse_ebay_paid_shipped_csv(raw_bytes)
     if not items:
@@ -5761,12 +5833,21 @@ async def import_ebay_sales(file: UploadFile = File(...), preview_only: str = Fo
     matched_details = []
     unmatched = []
     try:
-        all_cards = [
-            dict(r)
-            for r in conn.execute(
-                "SELECT c.*, s.title AS submission_title, s.company AS submission_company FROM cards c JOIN submissions s ON s.id = c.submission_id WHERE c.status != 'Sold'"
-            ).fetchall()
-        ]
+        if submission_id is not None:
+            all_cards = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT c.*, s.title AS submission_title, s.company AS submission_company FROM cards c JOIN submissions s ON s.id = c.submission_id WHERE c.status != 'Sold' AND c.submission_id = ?",
+                    (submission_id,),
+                ).fetchall()
+            ]
+        else:
+            all_cards = [
+                dict(r)
+                for r in conn.execute(
+                    "SELECT c.*, s.title AS submission_title, s.company AS submission_company FROM cards c JOIN submissions s ON s.id = c.submission_id WHERE c.status != 'Sold'"
+                ).fetchall()
+            ]
         _STOP_TOKENS = {
             "pokemon", "pokémon", "one", "piece", "dragon", "ball", "magic", "lorcana",
             "yugioh", "yu-gi-oh", "card", "cards", "tcg", "promo", "black", "star",
@@ -5955,6 +6036,8 @@ async def import_ebay_sales(file: UploadFile = File(...), preview_only: str = Fo
                     ],
                     "item_title": it["item_title"],
                     "sold_for": it["sold_for"],
+                    "selling_fees": it.get("selling_fees", 0.0),
+                    "net_sales": it.get("net_sales", it["sold_for"]),
                     "sale_date": it["sale_date"],
                     "order_number": it["order_number"],
                     "item_number": it["item_number"],
@@ -5965,6 +6048,8 @@ async def import_ebay_sales(file: UploadFile = File(...), preview_only: str = Fo
                 unmatched.append(it)
 
         gross_sales = round(sum(x["sold_for"] for x in items), 2)
+        total_fees = round(sum(x.get("selling_fees", 0.0) for x in items), 2)
+        total_net = round(sum(x.get("net_sales", x["sold_for"]) for x in items), 2)
         total_ship = round(sum(x["shipping_collected"] for x in items), 2)
         total_tax = round(sum(x["ebay_tax"] for x in items), 2)
         return {
@@ -5975,6 +6060,8 @@ async def import_ebay_sales(file: UploadFile = File(...), preview_only: str = Fo
             "unmatched": unmatched,
             "items": items,
             "gross_sales": gross_sales,
+            "total_selling_fees": total_fees,
+            "total_net_sales": total_net,
             "total_shipping_collected": total_ship,
             "total_ebay_tax": total_tax,
             "message": f"Found {len(items)} eBay sales: {len(matched_details)} match existing vault cards, {len(unmatched)} unmatched.",
@@ -6005,13 +6092,14 @@ def confirm_ebay_sales(req: EbayConfirmRequest):
             cur = conn.execute(
                 """
                 UPDATE cards
-                SET status = 'Sold', sold_price = ?, sold_date = ?,
+                SET status = 'Sold', sold_price = ?, selling_fees = ?, sold_date = ?,
                     ebay_order_number = ?, ebay_item_number = ?,
                     ebay_shipping_collected = ?, ebay_tax_collected = ?, updated_at = ?
                 WHERE id = ?
                 """,
                 (
                     float(m.get("sold_for") or 0),
+                    float(m.get("selling_fees") or 0),
                     m.get("sale_date") or "",
                     m.get("order_number") or "",
                     m.get("item_number") or "",
@@ -6037,17 +6125,18 @@ def confirm_ebay_sales(req: EbayConfirmRequest):
                 conn.execute(
                     """
                     INSERT INTO cards (
-                        submission_id, card_name, cert_number, status, sold_price, sold_date,
+                        submission_id, card_name, cert_number, status, sold_price, selling_fees, sold_date,
                         ebay_order_number, ebay_item_number, ebay_shipping_collected, ebay_tax_collected,
                         created_at, updated_at
                     )
-                    VALUES (?, ?, ?, 'Sold', ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, 'Sold', ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         created_sub_id,
                         it.get("item_title") or "eBay Sale",
                         it.get("detected_cert") or "",
                         float(it.get("sold_for") or 0),
+                        float(it.get("selling_fees") or 0),
                         it.get("sale_date") or "",
                         it.get("order_number") or "",
                         it.get("item_number") or "",
@@ -6919,6 +7008,31 @@ def bulk_delete_cards(req: BulkDeleteRequest):
         conn.close()
 
 
+
+@app.delete("/api/cards/{card_id}/image/{side}")
+def remove_card_image_slot(card_id: int, side: str):
+    col_map = {
+        "cert_front": "cert_front_image",
+        "cert_back": "cert_back_image",
+        "raw_front": "raw_front_image",
+        "raw_back": "raw_back_image",
+    }
+    col = col_map.get((side or "").strip().lower())
+    if not col:
+        raise HTTPException(status_code=400, detail="Invalid image slot.")
+    conn = get_db()
+    try:
+        card = conn.execute("SELECT id FROM cards WHERE id = ?", (card_id,)).fetchone()
+        if not card:
+            raise HTTPException(status_code=404, detail="Card not found.")
+        conn.execute(f"UPDATE cards SET {col} = '', updated_at = ? WHERE id = ?", (now_iso(), card_id))
+        conn.commit()
+    finally:
+        conn.close()
+    cleanup_orphan_uploads()
+    return {"removed": True, "card": get_card(card_id)}
+
+
 @app.delete("/api/cards/{card_id}")
 def delete_card(card_id: int):
     conn = get_db()
@@ -7272,7 +7386,7 @@ def _read_app_version() -> str:
         v = ver_file.read_text("utf-8").strip().lstrip("vV")
         if v:
             return v
-    return "0.94.1.2"
+    return "0.94.2.0"
 
 
 

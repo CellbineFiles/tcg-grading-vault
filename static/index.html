@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>TCG Grading Tracker — Local Vault</title>
   <link rel="icon" type="image/x-icon" href="/static/vault.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=9412" />
+  <link rel="stylesheet" href="/static/styles.css?v=9420" />
 </head>
 <body>
   <div id="pokeball-bg-layer" aria-hidden="true"></div>
@@ -462,6 +462,8 @@
             <button class="btn btn-primary" id="btn-share-sub">📤 Share This Sub</button><span class="info-tip" data-tip="Create a shareable PNG infographic for this submission with Grade Breakdown, Grading Turnaround (business &amp; calendar days), Pristine 10 stats, and Featured Slabs (or raw card photos if no slabs yet).">ⓘ</span>
             <button class="btn btn-secondary" id="btn-export-collectr" title="Generate a Collectr / TCGplayer-formatted CSV or plain-text .txt export for this submission">📋 Export for Collectr</button>
             <button class="btn btn-secondary" id="btn-export-sub-bundle" title="Export this entire submission (cards + scans) as a portable .zip bundle">📦 Export Sub</button><span class="info-tip" data-tip="Generates a TCGplayer/Collectr-ready CSV and plain-text .txt export with card name, set, collector #, variant, language, condition, grade, and cert #.">ⓘ</span>
+            <button class="btn btn-secondary" id="btn-sub-import-ebay">🧾 Import eBay Sales</button><span class="info-tip" data-tip="Match eBay Paid &amp; Shipped or eBay Listings Sales Report (with Net Sales &amp; Fees) CSVs strictly to cards inside THIS submission.">ⓘ</span>
+            <input type="file" id="sub-ebay-csv-file" accept=".csv,text/csv" style="display:none;" />
             <button class="btn btn-secondary" id="btn-open-fanatics-csv">📄 Import Fanatics CSV</button><span class="info-tip" data-tip="Match and update cards in this submission from a Fanatics Collect CSV export.">ⓘ</span>
             <button class="btn btn-secondary" id="btn-open-fanatics-col-sync" style="display:none;">🔗 Attach Fanatics URLs</button>
             <button class="btn btn-secondary" id="btn-pull-all-values">💲 Pull All Market Values</button><span class="info-tip" data-tip="Prompts to confirm, then pulls fresh PriceCharting Market Values for every card in this submission (overwrites existing values).">ⓘ</span>
@@ -690,6 +692,7 @@
                       <div class="slot-actions" id="actions-cert-front">
                         <button type="button" class="btn-slot-link" data-side="cert_front" data-action="open-file">🖼</button>
                         <button type="button" class="btn-slot-link" data-side="cert_front" data-action="open-folder">📂</button>
+                        <button type="button" class="btn-slot-link" data-side="cert_front" data-action="remove-image" title="Remove photo">🗑️</button>
                       </div>
                     </div>
                     <div class="photo-slot slab-slot paste-target drop-slot" id="slot-cert-back" tabindex="0" data-side="cert_back">
@@ -699,6 +702,7 @@
                       <div class="slot-actions" id="actions-cert-back">
                         <button type="button" class="btn-slot-link" data-side="cert_back" data-action="open-file">🖼</button>
                         <button type="button" class="btn-slot-link" data-side="cert_back" data-action="open-folder">📂</button>
+                        <button type="button" class="btn-slot-link" data-side="cert_back" data-action="remove-image" title="Remove photo">🗑️</button>
                       </div>
                     </div>
                     <div class="photo-slot slab-slot drop-slot" id="slot-raw-front" data-side="raw_front">
@@ -708,6 +712,7 @@
                       <div class="slot-actions" id="actions-raw-front">
                         <button type="button" class="btn-slot-link" data-side="raw_front" data-action="open-file">🖼</button>
                         <button type="button" class="btn-slot-link" data-side="raw_front" data-action="open-folder">📂</button>
+                        <button type="button" class="btn-slot-link" data-side="raw_front" data-action="remove-image" title="Remove photo">🗑️</button>
                       </div>
                     </div>
                     <div class="photo-slot slab-slot drop-slot" id="slot-raw-back" data-side="raw_back">
@@ -717,6 +722,7 @@
                       <div class="slot-actions" id="actions-raw-back">
                         <button type="button" class="btn-slot-link" data-side="raw_back" data-action="open-file">🖼</button>
                         <button type="button" class="btn-slot-link" data-side="raw_back" data-action="open-folder">📂</button>
+                        <button type="button" class="btn-slot-link" data-side="raw_back" data-action="remove-image" title="Remove photo">🗑️</button>
                       </div>
                     </div>
                   </div>
@@ -1484,7 +1490,7 @@
 
 
   <footer class="app-footer">
-    <span>TCG Grading Vault • <strong>v0.94.1.2</strong></span>
+    <span>TCG Grading Vault • <strong>v0.94.2.0</strong></span>
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-top" style="font-size:12px;">↑ Back to Top</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-about" style="font-size:12px;">👤 About &amp; Contact</button>
@@ -1496,7 +1502,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div class="panel-header" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.1.2</span>
+          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.2.0</span>
           <h3 style="margin:0;">TCG Grading Vault</h3>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-about">✕</button>
@@ -1509,7 +1515,7 @@
         <div style="font-size:13px;line-height:1.7;">
           <div>📧 Email: <a href="mailto:Cellbinefiles@gmail.com" style="color:var(--primary);font-weight:600;">Cellbinefiles@gmail.com</a></div>
           <div>💬 Discord: <strong>@dots0576</strong></div>
-          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.1.2</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
+          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.2.0</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
         </div>
       </div>
       <div id="update-check-box" style="display:none;margin:8px 0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;"></div>
@@ -1529,16 +1535,17 @@
     <div class="modal-card" style="max-width:560px;">
       <div class="panel-header" style="margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;">📥 Import Submission Bundle(s)</h3>
-          <div class="muted" style="font-size:12px;">Select one or more exported <code>*_sub.zip</code> files to copy into <code>data/shared_submissions/</code> and add to your vault.</div>
+          <h3 style="margin:0;">📥 Import App Submission Bundle(s)</h3>
+          <div class="muted" style="font-size:12px;">For transferring submissions exported from another TCG Grading Vault (<code>*_sub.zip</code> via <strong>📦 Export Sub</strong>).</div>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-import-bundle">✕</button>
       </div>
       <div class="card-section" style="margin:10px 0;padding:12px;">
-        <div style="font-size:12.5px;margin-bottom:8px;">
-          <strong>Auto-Drop Folder:</strong> Any <code>.zip</code> bundle or submission folder pasted into<br/>
-          <code id="shared-subs-folder-path" style="font-size:11.5px;word-break:break-all;">data/shared_submissions</code>
-          is automatically imported on Home load.
+        <div style="font-size:12.5px;margin-bottom:8px;line-height:1.45;">
+          <strong>How it works:</strong><br/>
+          1. On the source app, open a submission and click <strong>📦 Export Sub</strong> to create a <code>*_sub.zip</code> bundle.<br/>
+          2. Choose the <code>*_sub.zip</code> file(s) below (or drop them into <code id="shared-subs-folder-path" style="font-size:11.5px;word-break:break-all;">data/shared_submissions</code>) and click <strong>Sync Folder Now</strong>.<br/>
+          <span class="muted" style="font-size:11.5px;">Note: For PSA/CGC/BGS PDFs, Fanatics CSVs, or eBay CSVs, use <strong>+ New Submission</strong> instead.</span>
         </div>
         <input type="file" id="import-bundle-files" accept=".zip" multiple />
       </div>
@@ -1735,7 +1742,7 @@
     </div>
   </div>
 
-  <script src="/static/app.js?v=9412"></script>
+  <script src="/static/app.js?v=9420"></script>
   <div id="global-info-tip" class="global-info-tip" style="display:none;"></div>
 </body>
 </html>

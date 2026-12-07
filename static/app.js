@@ -25,6 +25,7 @@ const state = {
   lightboxPanX: 0,
   lightboxPanY: 0,
   isPanning: false,
+  cardFormDirty: false,
   panMoved: false,
   panStartX: 0,
   panStartY: 0,
@@ -258,7 +259,7 @@ const PAGE_HELP_CONTENT = {
   ],
   "versions": [
     {
-      title: "v0.94.1.2 — 16-Item Tester Feedback Rollup (Lightbox, Slab Photo OCR, Deduplication, Bulk Export & UI Fixes)",
+      title: "v0.94.2.0 — 16-Item Tester Feedback Rollup (Lightbox, Slab Photo OCR, Deduplication, Bulk Export & UI Fixes)",
       items: [
         "Open Folder & Image Deduplication: Explorer now opens in the foreground with the image selected (/select,), uploaded/downloaded images are deduplicated by SHA-256 hash, and unreferenced files are pruned on delete.",
         "Smart Slab Photo Import & Duplicate Fix: Fixed single-photo duplicate queueing in 1-photo mode, added Raw vs Graded Slab detection/selector (routing slab photos to cert slots), and prevented front slab images from pairing as backs.",
@@ -1554,9 +1555,15 @@ function applyAllCardsFilterAndSort() {
 async function openSubmission(subId, pushHistory = true, scrollMode = "top") {
   if (scrollMode === "preserve") state._preserveScrollY = window.scrollY || 0;
   const prevY = window.scrollY || 0;
+  const sameSub = state.currentSubId === subId && (state.currentSubCards || []).length > 0;
   state.currentSubId = subId;
+  if (sameSub) {
+    switchView("view-submission", { view: "submission", subId, hash: `#submission/${subId}` }, pushHistory, scrollMode);
+  }
   const sub = await apiJson(`/api/submissions/${subId}`);
-  switchView("view-submission", { view: "submission", subId, hash: `#submission/${subId}` }, pushHistory, scrollMode);
+  if (!sameSub) {
+    switchView("view-submission", { view: "submission", subId, hash: `#submission/${subId}` }, pushHistory, scrollMode);
+  }
   if (scrollMode === "preserve") {
     requestAnimationFrame(() => window.scrollTo(0, prevY));
   }
@@ -2547,6 +2554,7 @@ async function pullCertScansForCurrentCard(certNum, silent = false) {
 
 async function openCardDetail(cardId, pushHistory = true) {
   state.currentCardId = cardId;
+  state.cardFormDirty = false;
   const c = await apiJson(`/api/cards/${cardId}`);
   state.currentCardData = c;
   state.currentSubId = c.submission_id;
@@ -2961,7 +2969,7 @@ function openEbayReviewModal(res, onApplied) {
               ${m.cert_number ? `<span class="muted">Cert #${escapeHtml(m.cert_number)}</span>` : ""}
               <span class="badge" style="font-size:10.5px;opacity:0.85;">${escapeHtml(m.match_reason || "Matched")}</span>
             </div>
-            <div class="ebay-cand-profit" data-idx="${idx}">${renderProfitHtml(m.sold_for, m.total_cost)}</div>
+            <div class="ebay-cand-profit" data-idx="${idx}">${renderProfitHtml(Number(m.sold_for || 0) - Number(m.selling_fees || 0), m.total_cost)}</div>
           `;
 
         return `
@@ -2978,6 +2986,8 @@ function openEbayReviewModal(res, onApplied) {
               <div style="font-size:13.5px;font-weight:600;line-height:1.35;">${escapeHtml(m.item_title)}</div>
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;margin-top:2px;">
                 <strong style="color:var(--gem);font-size:15px;">${fmtMoney(m.sold_for)}</strong>
+                ${m.selling_fees ? `<span class="muted">Fees: -${fmtMoney(m.selling_fees)}</span>` : ""}
+                ${m.selling_fees ? `<span style="color:var(--accent);font-weight:600;">Net: ${fmtMoney(m.net_sales ?? (Number(m.sold_for || 0) - Number(m.selling_fees || 0)))}</span>` : ""}
                 ${m.shipping_collected ? `<span class="muted">Ship: ${fmtMoney(m.shipping_collected)}</span>` : ""}
                 ${m.ebay_tax ? `<span class="muted">Tax: ${fmtMoney(m.ebay_tax)}</span>` : ""}
               </div>
@@ -3066,7 +3076,7 @@ function openEbayReviewModal(res, onApplied) {
         bindEbayThumbHover(thumbWrap.querySelector("img"));
       }
       const profitEl = bodyEl.querySelector(`.ebay-cand-profit[data-idx="${idx}"]`);
-      if (profitEl) profitEl.innerHTML = renderProfitHtml(m.sold_for, cand.total_cost);
+      if (profitEl) profitEl.innerHTML = renderProfitHtml(Number(m.sold_for || 0) - Number(m.selling_fees || 0), cand.total_cost);
     });
   });
 
@@ -3272,6 +3282,32 @@ applyCardOpacity(localStorage.getItem("tcg_card_opacity") || "100");
     } finally {
       btn.disabled = false;
       btn.textContent = "🔗 Sync Links & Photos";
+    }
+  });
+
+
+  $("btn-sub-import-ebay")?.addEventListener("click", () => {
+    if (!state.currentSubId) return;
+    $("sub-ebay-csv-file")?.click();
+  });
+  $("sub-ebay-csv-file")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !state.currentSubId) return;
+    const btn = $("btn-sub-import-ebay");
+    if (btn) { btn.disabled = true; btn.textContent = "Matching Sales..."; }
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("submission_id", String(state.currentSubId));
+      const res = await apiJson("/api/ebay/import-sales", { method: "POST", body: fd });
+      openEbayReviewModal(res, () => {
+        openSubmission(state.currentSubId, false, "preserve");
+      });
+    } catch (err) {
+      showToast(`eBay import failed: ${err.message}`);
+    } finally {
+      e.target.value = "";
+      if (btn) { btn.disabled = false; btn.textContent = "🧾 Import eBay Sales"; }
     }
   });
 
@@ -3574,9 +3610,20 @@ applyCardOpacity(localStorage.getItem("tcg_card_opacity") || "100");
   $("btn-close-import-bundle")?.addEventListener("click", () => ($("import-bundle-modal").style.display = "none"));
   $("btn-cancel-import-bundle")?.addEventListener("click", () => ($("import-bundle-modal").style.display = "none"));
   $("btn-sync-shared-folder")?.addEventListener("click", async () => {
-    $("import-bundle-modal").style.display = "none";
-    await loadHome(false, "preserve");
-    showToast("Synced data/shared_submissions/ folder!");
+    try {
+      const res = await apiJson("/api/submissions/sync-shared", { method: "POST" });
+      $("import-bundle-modal").style.display = "none";
+      await loadHome(false, "preserve");
+      if (res.imported_count > 0) {
+        showToast(`Imported ${res.imported_count} submission bundle(s) from shared folder!`);
+      } else if ((res.non_bundle_files || []).length > 0) {
+        showToast(`No *_sub.zip bundles found. Found ${res.non_bundle_files.length} non-bundle file(s) (${res.non_bundle_files[0]}) — use '+ New Submission' for PSA/CGC/eBay files.`);
+      } else {
+        showToast("No new *_sub.zip bundles found in data/shared_submissions/.");
+      }
+    } catch (err) {
+      showToast(`Sync failed: ${err.message}`);
+    }
   });
   $("btn-confirm-import-bundle")?.addEventListener("click", async () => {
     const fEl = $("import-bundle-files");
@@ -4297,7 +4344,7 @@ $("btn-about-versions")?.addEventListener("click", () => {
     if (name.endsWith(".csv") || name.endsWith(".tsv") || name.endsWith(".txt")) {
       try {
         const head = await file.slice(0, 4096).text();
-        if (head.includes("Order Number") && head.includes("Item Title") && head.includes("Sold For")) {
+        if ((head.includes("Order Number") && head.includes("Item Title") && head.includes("Sold For")) || (head.includes("Listing title") && head.includes("eBay item ID") && head.includes("Net sales"))) {
           return { kind: "ebay", company: "" };
         }
         if (head.toLowerCase().includes("card name") && head.toLowerCase().includes("collector number")) {
@@ -4739,8 +4786,10 @@ $("btn-about-versions")?.addEventListener("click", () => {
   });
 
   $("btn-card-back").addEventListener("click", async () => {
-    await saveCurrentCardChanges(true);
-    showToast("Card saved.");
+    if (state.cardFormDirty) {
+      await saveCurrentCardChanges(true);
+      showToast("Card saved.");
+    }
     openSubmission(state.currentSubId, true, "restore");
   });
 
@@ -5233,8 +5282,12 @@ $("btn-about-versions")?.addEventListener("click", () => {
     }
   });
 
+  $("card-edit-form")?.addEventListener("input", () => { state.cardFormDirty = true; });
+  $("card-edit-form")?.addEventListener("change", () => { state.cardFormDirty = true; });
+
   async function saveCurrentCardChanges(silent = false) {
-    if (!state.currentCardId || state.currentView !== "view-card") return;
+    if (!state.currentCardId || state.currentView !== "view-card") return false;
+    if (silent && !state.cardFormDirty) return false;
     const cardName = $("edit-card-name").value.trim();
     if (!cardName) return;
     const fd = new FormData();
@@ -5393,10 +5446,27 @@ $("btn-about-versions")?.addEventListener("click", () => {
   });
 
   document.querySelectorAll(".btn-slot-link").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
+    btn.addEventListener("click", async (e) => {
       e.stopPropagation();
-      const relPath = getCardImageBySide(state.currentCardData, btn.dataset.side);
-      const mode = btn.dataset.action === "open-file" ? "file" : "folder";
+      const act = btn.dataset.action;
+      const side = btn.dataset.side;
+      if (!act || !side) return;
+      if (act === "remove-image") {
+        if (!state.currentCardId) return;
+        try {
+          const res = await apiJson(`/api/cards/${state.currentCardId}/image/${encodeURIComponent(side)}`, { method: "DELETE" });
+          if (res.card) {
+            state.currentCardData = res.card;
+            renderAllCardPhotos(res.card);
+            showToast("Image removed from slot.");
+          }
+        } catch (err) {
+          showToast(`Failed to remove image: ${err.message}`);
+        }
+        return;
+      }
+      const relPath = getCardImageBySide(state.currentCardData, side);
+      const mode = act === "open-file" ? "file" : "folder";
       openLocalPath(relPath, mode);
     });
   });
@@ -5821,7 +5891,7 @@ function initMultiLangFilter(dropdownId, btnId, menuId, selectedSet, onChange) {
   syncMultiLangDropdownUI(btnId, menuId, selectedSet);
 }
 
-const CURRENT_APP_VERSION = "0.94.1.2";
+const CURRENT_APP_VERSION = "0.94.2.0";
 const CURRENT_UPDATE_BULLETS = [
   "16-item tester feedback rollup: foreground Explorer folder select, SHA-256 image deduplication, and orphan pruning on delete.",
   "Slab photo auto-detection & routing to cert slots, single-photo duplicate fix, and OCR Cert # scanning in Pull Missing Certs.",
