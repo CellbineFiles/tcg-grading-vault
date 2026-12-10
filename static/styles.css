@@ -3705,3 +3705,62 @@ select:-webkit-autofill {
   width: min(86vw, 660px) !important;
   height: min(80vh, 840px) !important;
 }
+
+
+.cert-pop-inline-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cert-pop-inline-group #edit-cert-number {
+  flex: 1;
+  min-width: 0;
+}
+.pop-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0 7px;
+  height: 34px;
+  flex-shrink: 0;
+}
+.pop-inline-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.pop-inline-input {
+  width: 82px;
+  height: 28px;
+  padding: 2px 4px;
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.btn-icon-popout {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2, rgba(255,255,255,0.05));
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.btn-icon-popout:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+  background: rgba(59, 130, 246, 0.12);
+}

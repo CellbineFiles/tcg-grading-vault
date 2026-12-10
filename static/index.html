@@ -135,10 +135,12 @@
       <div class="toolbar" style="gap:12px;">
         <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
           <h2 class="section-title" style="margin:0;">Submissions</h2>
-          <input type="search" id="home-card-search" class="home-search-input" placeholder="🔍 Search cards, cert #, or order / sub #..." />
+          <input type="search" id="home-card-search" class="home-search-input" placeholder="🔍 Search cards, cert #, order / sub #, or pop x..." />
         </div>
         <div class="toolbar-controls">
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-all-cards" title="Browse &amp; search every card in your database">🗂️ All Cards</button><span class="info-tip" data-tip="Browse, filter, and search every card across all submissions in one unified view.">ⓘ</span>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-home-import-psa-vault" title="Import a PSA Vault / Offers Collection CSV to match existing certs or create a new sub">🏛️ PSA Vault CSV</button><span class="info-tip" data-tip="Upload a PSA My Collection / Vault / Offers CSV. Matches Cert #s to existing submissions first, and creates a new submission for any unmatched cards.">ⓘ</span>
+          <input type="file" id="home-psa-vault-file" accept=".csv,text/csv" style="display:none;" />
           <button type="button" class="btn btn-secondary btn-sm" id="btn-open-import-bundle" title="Import exported submission bundles (.zip) into your database">📥 Import Sub</button><span class="info-tip" data-tip="Import submission .zip bundles exported from another vault (also auto-imports any .zip or folder dropped into data/shared_submissions/).">ⓘ</span>
           <label class="control-group">
             <span>Sort</span>
@@ -166,6 +168,8 @@
             <span>Status</span>
             <select id="filter-status">
               <option value="ALL">All Statuses</option>
+              <option value="has_unsold">⏳ Has Unsold / Trailing</option>
+              <option value="almost_closed">🎯 Almost Closed (1–5 Left)</option>
               <option value="Not Shipped">Not Shipped</option>
               <option value="In Grading">In Grading</option>
               <option value="Partially Graded">Partially Graded</option>
@@ -462,10 +466,14 @@
             <button class="btn btn-primary" id="btn-share-sub">📤 Share This Sub</button><span class="info-tip" data-tip="Create a shareable PNG infographic for this submission with Grade Breakdown, Grading Turnaround (business &amp; calendar days), Pristine 10 stats, and Featured Slabs (or raw card photos if no slabs yet).">ⓘ</span>
             <button class="btn btn-secondary" id="btn-export-collectr" title="Generate a Collectr / TCGplayer-formatted CSV or plain-text .txt export for this submission">📋 Export for Collectr</button>
             <button class="btn btn-secondary" id="btn-export-sub-bundle" title="Export this entire submission (cards + scans) as a portable .zip bundle">📦 Export Sub</button><span class="info-tip" data-tip="Generates a TCGplayer/Collectr-ready CSV and plain-text .txt export with card name, set, collector #, variant, language, condition, grade, and cert #.">ⓘ</span>
+            <button class="btn btn-secondary" id="btn-sub-import-results">📥 Import Grading Results</button><span class="info-tip" data-tip="Upload grading results (PSA/CGC/Beckett/TAG CSV, PDF, Excel, or Cert list) to populate Cert #s, Grades, and Slab Scans for cards in this submission.">ⓘ</span>
+            <input type="file" id="sub-results-file" accept=".csv,.txt,.tsv,.pdf,.xlsx,.docx,.png,.jpg,.jpeg,.webp" style="display:none;" />
             <button class="btn btn-secondary" id="btn-sub-import-ebay">🧾 Import eBay Sales</button><span class="info-tip" data-tip="Match eBay Paid &amp; Shipped or eBay Listings Sales Report (with Net Sales &amp; Fees) CSVs strictly to cards inside THIS submission.">ⓘ</span>
             <input type="file" id="sub-ebay-csv-file" accept=".csv,text/csv" style="display:none;" />
+            <button class="btn btn-secondary" id="btn-sub-import-psa-vault">🏛️ Import PSA Vault CSV</button><span class="info-tip" data-tip="Upload a PSA Vault / Offers Collection CSV. Matches Cert #s to existing cards first and creates a new sub for any unmatched cards.">ⓘ</span>
+            <input type="file" id="sub-psa-vault-file" accept=".csv,text/csv" style="display:none;" />
             <button class="btn btn-secondary" id="btn-open-fanatics-csv">📄 Import Fanatics CSV</button><span class="info-tip" data-tip="Match and update cards in this submission from a Fanatics Collect CSV export.">ⓘ</span>
-            <button class="btn btn-secondary" id="btn-open-fanatics-col-sync" style="display:none;">🔗 Attach Fanatics URLs</button>
+            <button class="btn btn-secondary" id="btn-open-fanatics-col-sync">🔗 Attach Fanatics URLs</button><span class="info-tip" data-tip="Batch-attach Fanatics Collect URLs, high-res scans, and Population Reports to all matching cards in this submission in one pass.">ⓘ</span>
             <button class="btn btn-secondary" id="btn-pull-all-values">💲 Pull All Market Values</button><span class="info-tip" data-tip="Prompts to confirm, then pulls fresh PriceCharting Market Values for every card in this submission (overwrites existing values).">ⓘ</span>
             <button class="btn btn-secondary" id="btn-pull-missing-certs">✨ Pull Missing Scans &amp; Info</button><span class="info-tip" data-tip="Only pulls cert scans and metadata for cards that are still missing them (skips completed cards).">ⓘ</span>
             <button class="btn btn-secondary" id="btn-force-repull-all-certs">🔁 Overwrite All Cert Scans</button><span class="info-tip" data-tip="Prompts to confirm, then re-downloads fresh HQ slab scans and metadata for EVERY card with a Cert #.">ⓘ</span>
@@ -486,7 +494,7 @@
         <div class="grade-breakdown-panel" id="detail-grade-breakdown" style="display:none;"></div>
 
         <div class="sub-search-bar sub-tools-row">
-          <input type="search" id="sub-card-search" placeholder="🔍 Search cards or paste multiple Cert #s (comma/space separated)..." />
+          <input type="search" id="sub-card-search" placeholder="🔍 Search cards, pop x, or paste multiple Cert #s (comma/space separated)..." />
           <div class="multi-lang-dropdown" id="sub-lang-dropdown">
             <button type="button" class="sub-sort-select multi-lang-btn" id="sub-lang-btn" title="Filter by one or more languages">🌐 All Languages ▾</button>
             <div class="multi-lang-menu" id="sub-lang-menu" style="display:none;"></div>
@@ -508,6 +516,7 @@
         </div>
         <div class="filter-pills-row" id="sub-filter-pills">
           <button type="button" class="filter-pill active" data-filter="all">All</button>
+          <button type="button" class="filter-pill" data-filter="trailing">⏳ Trailing (Not Sold)</button>
           <button type="button" class="filter-pill" data-filter="complete">Complete</button>
           <button type="button" class="filter-pill" data-filter="not_submitted">Not Submitted</button>
           <button type="button" class="filter-pill" data-filter="in_grading">In Grading</button>
@@ -568,7 +577,7 @@
           <button class="btn btn-ghost btn-sm" id="btn-all-cards-back">← Home</button>
         </div>
         <div class="sub-search-bar sub-tools-row">
-          <input type="search" id="all-cards-search" placeholder="🔍 Search all cards (name, set, #, language, grade, cert, status)..." />
+          <input type="search" id="all-cards-search" placeholder="🔍 Search all cards (name, set, #, language, grade, cert, pop x, status)..." />
           <div class="multi-lang-dropdown" id="all-cards-lang-dropdown">
             <button type="button" class="sub-sort-select multi-lang-btn" id="all-cards-lang-btn" title="Filter by one or more languages">🌐 All Languages ▾</button>
             <div class="multi-lang-menu" id="all-cards-lang-menu" style="display:none;"></div>
@@ -663,6 +672,7 @@
               <div class="card-actions-link-input" style="display:flex;align-items:center;gap:10px;">
                 <label for="edit-fanatics-url" style="white-space:nowrap;font-size:12.5px;font-weight:600;color:var(--muted);margin:0;">🔗 Cert / Listing URL:</label>
                 <input type="url" id="edit-fanatics-url" placeholder="Paste PSA, CGC, Beckett, Fanatics, or eBay URL to pull cert data..." style="flex:1;" />
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-repull-fanatics-link" title="Re-pull card details, slab scans, and population data from the saved URL" style="white-space:nowrap;">↻ Re-Pull Link</button>
               </div>
             </div>
           </div>
@@ -746,7 +756,13 @@
               <div class="cert-list-fields">
                 <div class="cert-list-row">
                   <label for="edit-cert-number">Cert Number <span class="info-tip" data-tip="Official PSA, CGC, or Beckett certification number.">ⓘ</span></label>
-                  <input type="text" id="edit-cert-number" class="cert-inline-input" placeholder="Click to enter PSA / CGC / BGS #" />
+                  <div class="cert-pop-inline-group">
+                    <input type="text" id="edit-cert-number" class="cert-inline-input" placeholder="Click to enter PSA / CGC / BGS #" />
+                    <div class="pop-inline-badge" title="Population Report (auto-pulled from Fanatics Collect links or enter manually)">
+                      <span class="pop-inline-lbl">Pop</span>
+                      <input type="text" id="edit-pop-report" class="cert-inline-input pop-inline-input" placeholder="—" />
+                    </div>
+                  </div>
                 </div>
                 <div class="cert-predictions-box" style="margin-top:4px;padding-top:8px;">
                   <div class="cert-predictions-title">🏆 Official Grade &amp; Subgrades <span class="info-tip" data-tip="Auto-filled from Cert Scans when available (including BGS subgrades).">ⓘ</span></div>
@@ -823,7 +839,10 @@
               </div>
 
               <div class="cert-notes-box">
-                <div class="cert-predictions-title">📝 Card Notes</div>
+                <div class="cert-predictions-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <span>📝 Card Notes</span>
+                  <button type="button" class="btn-icon-popout" id="btn-popout-notes" title="Expand Notes in Larger Window" aria-label="Expand Notes">⛶</button>
+                </div>
                 <div class="form-field" style="margin:0;">
                   <textarea id="edit-notes" rows="3" placeholder="Condition notes, print lines, centering, etc."></textarea>
                 </div>
@@ -890,7 +909,7 @@
               </div>
 
               <div class="valuation-subdivider">🏷️ Sale Details</div>
-              <div class="compact-grid compact-grid-3">
+              <div class="compact-grid compact-grid-4">
                 <div class="form-field">
                   <label for="edit-sold-price">Sold Price ($) <span class="info-tip" data-tip="Final sale price; entering a value automatically marks the card Sold.">ⓘ</span></label>
                   <input type="number" step="0.01" min="0" id="edit-sold-price" class="cost-input" placeholder="If sold" />
@@ -902,6 +921,19 @@
                 <div class="form-field">
                   <label for="edit-sold-date">Sold Date</label>
                   <input type="date" id="edit-sold-date" />
+                </div>
+                <div class="form-field">
+                  <label for="edit-sale-source">Sale Source <span class="info-tip" data-tip="Where the card sold (auto-filled for eBay CSV, PSA Offer, or PSA Vault imports).">ⓘ</span></label>
+                  <input type="text" id="edit-sale-source" list="sale-source-options" placeholder="eBay, PSA Offer..." />
+                  <datalist id="sale-source-options">
+                    <option value="eBay"></option>
+                    <option value="PSA Offer"></option>
+                    <option value="PSA Vault"></option>
+                    <option value="Fanatics"></option>
+                    <option value="Local / Cash"></option>
+                    <option value="Card Show"></option>
+                    <option value="Trade"></option>
+                  </datalist>
                 </div>
               </div>
 
@@ -1490,7 +1522,7 @@
 
 
   <footer class="app-footer">
-    <span>TCG Grading Vault • <strong>v0.94.2.0</strong></span>
+    <span>TCG Grading Vault • <strong>v0.94.2.04</strong></span>
     <div style="display:flex;gap:8px;align-items:center;">
       <button type="button" class="btn btn-ghost btn-sm" id="btn-back-to-top" style="font-size:12px;">↑ Back to Top</button>
       <button type="button" class="btn btn-ghost btn-sm" id="btn-open-about" style="font-size:12px;">👤 About &amp; Contact</button>
@@ -1502,7 +1534,7 @@
     <div class="modal-card" style="max-width:480px;">
       <div class="panel-header" style="margin-bottom:12px;">
         <div style="display:flex;align-items:center;gap:10px;">
-          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.2.0</span>
+          <span id="about-version-badge" class="badge badge-PSA" style="background:var(--primary);color:#fff;">v0.94.2.04</span>
           <h3 style="margin:0;">TCG Grading Vault</h3>
         </div>
         <button class="btn btn-ghost btn-sm" id="btn-close-about">✕</button>
@@ -1515,7 +1547,7 @@
         <div style="font-size:13px;line-height:1.7;">
           <div>📧 Email: <a href="mailto:Cellbinefiles@gmail.com" style="color:var(--primary);font-weight:600;">Cellbinefiles@gmail.com</a></div>
           <div>💬 Discord: <strong>@dots0576</strong></div>
-          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.2.0</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
+          <div>🏷️ Current Release: <strong id="about-current-version">v0.94.2.04</strong> <span class="muted">(Pre-release • v1.0 coming on broader release)</span></div>
         </div>
       </div>
       <div id="update-check-box" style="display:none;margin:8px 0;padding:10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);font-size:12.5px;"></div>
@@ -1704,6 +1736,25 @@
   <div id="feedback-pin-marker" class="feedback-pin-marker" style="display:none;">📍</div>
 
   <!-- Tester Feedback Modal -->
+    <!-- Card Notes Popout Modal -->
+  <div id="notes-popout-modal" class="modal-backdrop" style="display:none;z-index:10050;">
+    <div class="modal-card" style="max-width:680px;width:94vw;max-height:86vh;display:flex;flex-direction:column;">
+      <div class="modal-header">
+        <div>
+          <h3 style="margin:0;">📝 Card Notes</h3>
+          <div id="notes-popout-card-label" class="muted" style="font-size:12px;margin-top:2px;"></div>
+        </div>
+        <button type="button" class="btn-close" id="btn-close-notes-popout" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" style="padding:14px 18px;flex:1;display:flex;flex-direction:column;gap:10px;">
+        <textarea id="notes-popout-textarea" rows="16" class="theme-input" style="width:100%;min-height:320px;flex:1;resize:vertical;font-size:14px;line-height:1.55;" placeholder="Condition notes, print lines, centering, etc."></textarea>
+      </div>
+      <div class="modal-actions" style="padding:0 18px 16px;display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-primary" id="btn-done-notes-popout">Done</button>
+      </div>
+    </div>
+  </div>
+
   <div id="feedback-modal" class="modal-backdrop" style="display:none;">
     <div class="modal-card" style="max-width:620px;width:95vw;max-height:88vh;display:flex;flex-direction:column;">
       <div class="modal-header">

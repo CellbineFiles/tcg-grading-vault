@@ -129,6 +129,11 @@ def get_db() -> sqlite3.Connection:
     return conn
 
 
+def clean_card_number(val: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9/\-\s]", "", (val or "").strip())
+    return re.sub(r"\s+", " ", s).strip()
+
+
 def init_db() -> None:
     conn = get_db()
     try:
@@ -189,6 +194,8 @@ def init_db() -> None:
                 ebay_shipping_collected REAL DEFAULT 0.0,
                 ebay_tax_collected REAL DEFAULT 0.0,
                 market_value_updated_at TEXT DEFAULT '',
+                pop_report TEXT DEFAULT '',
+                sale_source TEXT DEFAULT '',
                 notes TEXT DEFAULT '',
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
@@ -214,6 +221,8 @@ def init_db() -> None:
             "market_value_updated_at": "ALTER TABLE cards ADD COLUMN market_value_updated_at TEXT DEFAULT ''",
             "curated_date": "ALTER TABLE cards ADD COLUMN curated_date TEXT DEFAULT ''",
             "pred_overall": "ALTER TABLE cards ADD COLUMN pred_overall TEXT DEFAULT ''",
+            "pop_report": "ALTER TABLE cards ADD COLUMN pop_report TEXT DEFAULT ''",
+            "sale_source": "ALTER TABLE cards ADD COLUMN sale_source TEXT DEFAULT ''",
         }
         conn.execute(
             """
@@ -256,6 +265,13 @@ def init_db() -> None:
         if "grading_finished_date" not in sub_cols:
             conn.execute("ALTER TABLE submissions ADD COLUMN grading_finished_date TEXT DEFAULT ''")
         conn.execute("UPDATE cards SET status = 'Unsold' WHERE status = 'Graded'")
+        dirty_nums = conn.execute(
+            "SELECT id, card_number FROM cards WHERE card_number LIKE '%#%' OR card_number GLOB '*[^A-Za-z0-9/\\- ]*'"
+        ).fetchall()
+        for dn in dirty_nums:
+            cleaned_cn = clean_card_number(dn["card_number"])
+            if cleaned_cn != (dn["card_number"] or ""):
+                conn.execute("UPDATE cards SET card_number = ? WHERE id = ?", (cleaned_cn, dn["id"]))
         conn.execute("CREATE INDEX IF NOT EXISTS idx_cards_sub_id ON cards(submission_id);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_cards_cert ON cards(cert_number);")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_cards_status ON cards(status);")
@@ -885,11 +901,19 @@ def parse_cert_details_from_html(html: str, company: str, base_url: str, cert_cl
     if not front_img_url and slab_urls:
         front_img_url = slab_urls[0]
     is_marketplace = any(d in (base_url or "").lower() for d in ("fanaticscollect", "ebay.", "goldin.", "ha.com", "pwcc"))
+    def _norm_img_key(u: str) -> str:
+        return (u or "").split("?")[0].rstrip("/").lower()
+
+    if back_img_url and front_img_url and _norm_img_key(back_img_url) == _norm_img_key(front_img_url):
+        back_img_url = ""
+
     if not back_img_url and len(slab_urls) >= 2:
         front_host = front_img_url.split("/")[2] if front_img_url.startswith("http") else ""
         front_dir = front_img_url.rsplit("/", 1)[0] if "/" in front_img_url else ""
+        front_key = _norm_img_key(front_img_url)
+        og_urls = {u for m, u in candidates if m == "og"}
         for u in slab_urls:
-            if u == front_img_url:
+            if u == front_img_url or (front_key and _norm_img_key(u) == front_key):
                 continue
             u_low = u.lower()
             if any(b in u_low for b in ["foundation", "banner", "promo", "og-", "marketing", "default", "share"]):
@@ -899,7 +923,9 @@ def parse_cert_details_from_html(html: str, company: str, base_url: str, cert_cl
                 continue
             if is_marketplace:
                 u_dir = u.rsplit("/", 1)[0] if "/" in u else ""
-                has_back_hint = any(k in u_low for k in ("back", "reverse", "_b.", "-b.", "/b."))
+                has_back_hint = any(k in u_low for k in ("back", "reverse", "_b.", "-b.", "/b.", "_2.", "-2."))
+                if u in og_urls and not has_back_hint:
+                    continue
                 same_item_dir = bool(front_dir and u_dir == front_dir and not front_dir.endswith("/slabs"))
                 if not has_back_hint and not same_item_dir:
                     continue
@@ -971,14 +997,20 @@ def parse_cert_details_from_html(html: str, company: str, base_url: str, cert_cl
         if grade_match:
             official_grade = grade_match.group(1).strip()
 
-    # Clean numeric grade if PSA says "GEM MT 10" -> "10" or keep "Pristine 10"
+    # Clean numeric grade if PSA says "GEM MT 10" -> "10" or keep "Pristine 10" / "Black Label 10"
     if official_grade:
         if "pristine" in official_grade.lower() and "10" in official_grade:
             official_grade = "Pristine 10"
+        elif "black" in official_grade.lower() and "10" in official_grade:
+            official_grade = "Black Label 10"
         else:
             m_g = re.search(r"(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)\b", official_grade)
             if m_g:
                 official_grade = m_g.group(1)
+    if official_grade == "10" and re.search(r"\bpristine\b", text[:4000], re.I):
+        official_grade = "Pristine 10"
+    if official_grade == "10" and (company or "").upper() in ("BECKETT", "BGS") and re.search(r"\bblack\s*label\b", text[:4000], re.I):
+        official_grade = "Black Label 10"
 
     def _clean_sub(val: str) -> str:
         m_s = re.search(r"(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)\b", str(val or ""))
@@ -1029,6 +1061,7 @@ def parse_cert_details_from_html(html: str, company: str, base_url: str, cert_cl
         "official_number": official_number,
         "detected_grade": official_grade,
         "detected_subgrades": detected_subgrades,
+        "pop_report": _extract_pop_report_from_html(html, text),
     }
 
 
@@ -1139,6 +1172,7 @@ def fetch_cert_scans_from_web(company: str, cert_number: str, window_bounds: Opt
             "official_year": parsed.get("official_year", ""),
             "official_set": parsed.get("official_set", ""),
             "official_number": parsed.get("official_number", ""),
+            "pop_report": parsed.get("pop_report", ""),
         }
 
     return {
@@ -1156,6 +1190,7 @@ def fetch_cert_scans_from_web(company: str, cert_number: str, window_bounds: Opt
         "official_year": "",
         "official_set": "",
         "official_number": "",
+        "pop_report": "",
     }
 
 
@@ -1823,6 +1858,7 @@ class SubmissionUpdate(BaseModel):
 class CertFetchRequest(BaseModel):
     cert_number: Optional[str] = None
     company: Optional[str] = None
+    fanatics_url: Optional[str] = None
     win_x: Optional[int] = None
     win_y: Optional[int] = None
     win_w: Optional[int] = None
@@ -2309,7 +2345,7 @@ def list_submissions(sort: str = "newest", company: str = "ALL", status: str = "
             s_dict = dict(s)
             if company != "ALL" and s_dict["company"] != company:
                 continue
-            if status != "ALL" and s_dict["status"] != status:
+            if status not in ("ALL", "has_unsold", "almost_closed") and s_dict["status"] != status:
                 continue
 
             sub_cards = cards_by_sub.get(s_dict["id"], [])
@@ -2318,6 +2354,12 @@ def list_submissions(sort: str = "newest", company: str = "ALL", status: str = "
             completed = sum(1 for c in sub_cards if c["status"] not in ("In Grading", "Not Submitted"))
             grading = sum(1 for c in sub_cards if c["status"] == "In Grading")
             sold = sum(1 for c in sub_cards if c["status"] == "Sold")
+            remaining_to_sell = sum(1 for c in sub_cards if c["status"] != "Sold")
+            remaining_value = round(sum(float(c.get("market_value") or c.get("raw_market_value") or 0) for c in sub_cards if c["status"] != "Sold"), 2)
+            if status == "has_unsold" and remaining_to_sell == 0:
+                continue
+            if status == "almost_closed" and not (1 <= remaining_to_sell <= 5 and sold > 0):
+                continue
 
             total_cost = sum(
                 float(c["acquisition_cost"] or 0) + float(c["grading_cost"] or 0) + float(c["shipping_cost"] or 0)
@@ -2361,6 +2403,8 @@ def list_submissions(sort: str = "newest", company: str = "ALL", status: str = "
                     "grading_count": grading,
                     "not_submitted_count": not_submitted,
                     "sold_count": sold,
+                    "remaining_to_sell": remaining_to_sell,
+                    "remaining_value": remaining_value,
                     "total_cost": round(total_cost, 2),
                     "total_sold": round(total_sold, 2),
                     "realized_profit": round(realized_profit, 2),
@@ -2559,6 +2603,7 @@ def add_card_to_submission(
     pred_centering: str = Form(""),
     pred_surface: str = Form(""),
     cert_number: str = Form(""),
+    pop_report: str = Form(""),
     fanatics_url: str = Form(""),
     pred_overall: str = Form(""),
     notes: str = Form(""),
@@ -2586,7 +2631,7 @@ def add_card_to_submission(
         use_name = card_name.strip()
         use_year = card_year.strip()
         use_set = set_name.strip()
-        use_num = card_number.strip()
+        use_num = clean_card_number(card_number)
         use_grade = ""
         cert_clean = extract_cert_number(cert_number)
         link_clean = fanatics_url.strip()
@@ -2604,7 +2649,7 @@ def add_card_to_submission(
                 if not use_set and ext.get("set_name"):
                     use_set = ext["set_name"].strip()
                 if not use_num and ext.get("card_number"):
-                    use_num = ext["card_number"].strip()
+                    use_num = clean_card_number(ext["card_number"])
                 if not cert_clean and ext.get("cert_number"):
                     cert_clean = extract_cert_number(ext["cert_number"])
                 if ext.get("actual_grade"):
@@ -2659,10 +2704,10 @@ def add_card_to_submission(
                     pred_corners, pred_edges, pred_centering, pred_surface, pred_overall,
                     raw_front_image, raw_back_image,
                     cert_number, cert_front_image, cert_back_image, cert_lookup_url,
-                    actual_grade, status, fanatics_url, notes,
+                    actual_grade, status, fanatics_url, pop_report, notes,
                     created_at, updated_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     sub_id,
@@ -2689,6 +2734,7 @@ def add_card_to_submission(
                     use_grade,
                     card_status,
                     link_clean,
+                    pop_report.strip(),
                     notes.strip(),
                     ts,
                     ts,
@@ -2731,13 +2777,23 @@ def list_all_cards(q: str = ""):
                 est_val = c.get("market_value") if c.get("market_value") is not None else c.get("initial_graded_value")
                 c["est_profit"] = round(float(est_val) - cost, 2) if est_val is not None else None
             if q_low:
-                hay = " ".join(str(c.get(k) or "") for k in (
-                    "card_name", "set_name", "card_number", "card_year", "language", "actual_grade",
-                    "cert_number", "status", "submission_title", "submission_company", "curated_date", "notes"
-                )).lower()
-                q_norm = q_low.lstrip("#").strip()
-                if q_low not in hay and (not q_norm or q_norm not in hay):
-                    continue
+                m_pop = re.fullmatch(r"pop\s*:?\s*(\d+)", q_low)
+                if m_pop:
+                    target_pop = int(m_pop.group(1))
+                    card_pop = _parse_pop_number(c.get("pop_report") or "")
+                    if card_pop != target_pop:
+                        continue
+                elif q_low == "pop":
+                    if not (c.get("pop_report") or "").strip():
+                        continue
+                else:
+                    hay = " ".join(str(c.get(k) or "") for k in (
+                        "card_name", "set_name", "card_number", "card_year", "language", "actual_grade",
+                        "cert_number", "pop_report", "status", "submission_title", "submission_company", "curated_date", "notes"
+                    )).lower()
+                    q_norm = q_low.lstrip("#").strip()
+                    if q_low not in hay and (not q_norm or q_norm not in hay):
+                        continue
             out.append(c)
         return out
     finally:
@@ -2790,6 +2846,7 @@ def update_card(
     pred_centering: str = Form(""),
     pred_surface: str = Form(""),
     cert_number: str = Form(""),
+    pop_report: str = Form(""),
     actual_grade: str = Form(""),
     actual_subgrades: str = Form(""),
     status: str = Form("In Grading"),
@@ -2797,6 +2854,7 @@ def update_card(
     sold_price: str = Form(""),
     selling_fees: str = Form("0"),
     sold_date: str = Form(""),
+    sale_source: str = Form(""),
     initial_graded_value: str = Form(""),
     market_value: str = Form(""),
     raw_market_value: str = Form(""),
@@ -2861,7 +2919,7 @@ def update_card(
         use_name = card_name.strip()
         use_year = card_year.strip()
         use_set = set_name.strip()
-        use_num = card_number.strip()
+        use_num = clean_card_number(card_number)
         use_grade = actual_grade.strip()
 
         # Only auto-pull market value (no browser popup) when cert_number is newly updated and market_value is empty
@@ -2897,9 +2955,9 @@ def update_card(
                 raw_front_image = ?, raw_back_image = ?,
                 cert_number = ?, cert_front_image = ?, cert_back_image = ?, cert_lookup_url = ?,
                 actual_grade = ?, actual_subgrades = ?, status = ?,
-                fanatics_url = ?, sold_price = ?, selling_fees = ?, sold_date = ?,
+                fanatics_url = ?, sold_price = ?, selling_fees = ?, sold_date = ?, sale_source = ?,
                 initial_graded_value = ?, market_value = ?, raw_market_value = ?, market_value_source = ?, market_value_updated_at = ?,
-                pricecharting_url = ?, curated_date = ?, notes = ?, updated_at = ?
+                pricecharting_url = ?, curated_date = ?, pop_report = ?, notes = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -2930,6 +2988,7 @@ def update_card(
                 parsed_sold,
                 parse_float(selling_fees, 0.0),
                 sold_date.strip(),
+                sale_source.strip(),
                 parsed_init_val,
                 parsed_mkt,
                 parsed_raw_mkt,
@@ -2937,6 +2996,7 @@ def update_card(
                 mkt_updated,
                 pricecharting_url.strip(),
                 curated_date.strip(),
+                pop_report.strip(),
                 notes.strip(),
                 now_iso(),
                 card_id,
@@ -3175,6 +3235,21 @@ def fetch_card_cert(card_id: int, payload: CertFetchRequest):
         new_grade = res.get("detected_grade") or card["actual_grade"] or ""
         new_subgrades = res.get("detected_subgrades") or card["actual_subgrades"] or ""
         new_status = resolve_card_status(card["status"], card["sold_price"], cert_num, new_grade, card["fanatics_url"])
+        link_to_check = (payload.fanatics_url or card["fanatics_url"] or "").strip()
+        new_pop = res.get("pop_report") or (card["pop_report"] if "pop_report" in card.keys() else "") or ""
+        if not new_pop and link_to_check:
+            try:
+                f_info = extract_info_from_graded_url(link_to_check, company)
+                if f_info.get("pop_report"):
+                    new_pop = f_info["pop_report"]
+                elif "fanaticscollect.com" in link_to_check.lower() and not payload.background:
+                    pw_url, pw_html, _ = fetch_html_with_playwright(link_to_check, visible=True, max_wait_s=60, window_bounds=bounds, wait_for_login=True)
+                    if pw_html and "just a moment" not in pw_html.lower():
+                        parsed_pw = parse_marketplace_html(pw_html, pw_url, company)
+                        if parsed_pw.get("pop_report"):
+                            new_pop = parsed_pw["pop_report"]
+            except Exception:
+                pass
 
         new_mkt = card["market_value"]
         new_mkt_src = card["market_value_source"]
@@ -3191,7 +3266,7 @@ def fetch_card_cert(card_id: int, payload: CertFetchRequest):
             UPDATE cards
             SET card_name = ?, card_year = ?, set_name = ?, card_number = ?,
                 cert_number = ?, cert_lookup_url = ?, cert_front_image = ?, cert_back_image = ?,
-                actual_grade = ?, actual_subgrades = ?, status = ?, market_value = ?, market_value_source = ?,
+                actual_grade = ?, actual_subgrades = ?, status = ?, pop_report = ?, market_value = ?, market_value_source = ?,
                 market_value_updated_at = ?, updated_at = ?
             WHERE id = ?
             """,
@@ -3207,6 +3282,7 @@ def fetch_card_cert(card_id: int, payload: CertFetchRequest):
                 new_grade,
                 new_subgrades,
                 new_status,
+                new_pop,
                 new_mkt,
                 new_mkt_src,
                 new_mkt_at,
@@ -3333,6 +3409,58 @@ def upload_scan_from_url(card_id: int, req: ScanUrlUploadRequest):
         conn.close()
 
 
+
+def _parse_pop_number(val: str) -> Optional[int]:
+    m = re.search(r"(\d{1,7})", str(val or "").replace(",", ""))
+    if not m:
+        return None
+    try:
+        return int(m.group(1))
+    except ValueError:
+        return None
+
+
+def _extract_pop_report_from_html(html: str, text: str = "") -> str:
+    """Extract Population Report count (and optional higher count) from PSA, BGS, CGC, or Fanatics Collect HTML/text."""
+    pop_num = None
+    pop_higher = None
+
+    if html:
+        for pat in [
+            r'"(?:psaPopulation|gradePopulation|TotalPopulation|totalPopulation|population|popCount|pop)"\s*:\s*(\d{1,7})',
+            r'"(?:psaPopulation|gradePopulation|TotalPopulation|totalPopulation|population|popCount|pop)"\s*:\s*"([\d,]{1,9})"',
+        ]:
+            m = re.search(pat, html, re.I)
+            if m:
+                pop_num = m.group(1).replace(",", "")
+                break
+        mh = re.search(r'"(?:populationHigher|PopulationHigher|popHigher|higherPop)"\s*:\s*"?([\d,]{1,9})"?', html, re.I)
+        if mh:
+            pop_higher = mh.group(1).replace(",", "")
+
+    if pop_num is None and text:
+        # Look for text like "Pop 12", "PSA Population: 12", "Population: 12", "Pop 12 (3 higher)", "Population: 12"
+        m_txt = re.search(
+            r"\b(?:PSA\s+Population|Total\s+Population|Population|Pop\.?\s*Report|Pop)\s*[:#]?\s*([\d,]{1,9})(?:\s*(?:\(|/|•|,|\s)\s*([\d,]{1,9})\s*(?:higher|\+))?",
+            text,
+            re.I,
+        )
+        if m_txt:
+            pop_num = m_txt.group(1).replace(",", "")
+            if m_txt.group(2):
+                pop_higher = m_txt.group(2).replace(",", "")
+        if pop_higher is None:
+            mh_txt = re.search(r"\b(?:Pop(?:ulation)?\s*Higher|Higher)\s*[:#]?\s*([\d,]{1,9})\b", text, re.I)
+            if mh_txt:
+                pop_higher = mh_txt.group(1).replace(",", "")
+
+    if pop_num is None:
+        return ""
+    if pop_higher is not None:
+        return f"{pop_num} ({pop_higher} higher)"
+    return f"{pop_num}"
+
+
 def extract_info_from_graded_url(url: str, company_hint: str = "") -> dict:
     u = (url or "").strip()
     out = {
@@ -3343,6 +3471,7 @@ def extract_info_from_graded_url(url: str, company_hint: str = "") -> dict:
         "card_year": "",
         "set_name": "",
         "card_number": "",
+        "pop_report": "",
         "source": "url",
     }
     if not u:
@@ -3408,9 +3537,9 @@ def extract_info_from_graded_url(url: str, company_hint: str = "") -> dict:
                         if not out["detected_company"]:
                             out["detected_company"] = "Beckett" if m_g.group(1).lower() in ("bgs", "beckett") else m_g.group(1).upper()
                         g_raw = m_g.group(2).strip()
-                        if "pristine" in g_raw.lower():
+                        if "pristine" in g_raw.lower() or (re.search(r"\bpristine\b", combined_txt[:1500], re.I) and "10" in g_raw):
                             out["actual_grade"] = "Pristine 10"
-                        elif "black" in g_raw.lower():
+                        elif "black" in g_raw.lower() or (re.search(r"\bblack\s*label\b", combined_txt[:1500], re.I) and "10" in g_raw):
                             out["actual_grade"] = "Black Label 10"
                         else:
                             m_num = re.search(r"(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)", g_raw)
@@ -3433,6 +3562,9 @@ def extract_info_from_graded_url(url: str, company_hint: str = "") -> dict:
                     out["set_name"] = parsed.get("official_set") or out["set_name"]
                     out["card_number"] = parsed.get("official_number") or out["card_number"]
                     out["actual_grade"] = parsed.get("detected_grade") or out["actual_grade"]
+                pop_found = _extract_pop_report_from_html(resp.text, page_txt)
+                if pop_found:
+                    out["pop_report"] = pop_found
                 out["source"] = "page"
         except Exception:
             pass
@@ -3466,6 +3598,7 @@ def parse_marketplace_html(html: str, page_url: str, company_hint: str = "") -> 
         "card_number": "",
         "front_img_url": "",
         "back_img_url": "",
+        "pop_report": "",
     }
 
     for pat in [
@@ -3487,9 +3620,9 @@ def parse_marketplace_html(html: str, page_url: str, company_hint: str = "") -> 
         comp_raw = m_g.group(1).upper()
         out["detected_company"] = "Beckett" if comp_raw in ("BGS", "BECKETT") else comp_raw
         g_raw = m_g.group(2).strip()
-        if "pristine" in g_raw.lower():
+        if "pristine" in g_raw.lower() or (re.search(r"\bpristine\b", combined[:1500], re.I) and "10" in g_raw):
             out["actual_grade"] = "Pristine 10"
-        elif "black" in g_raw.lower():
+        elif "black" in g_raw.lower() or (re.search(r"\bblack\s*label\b", combined[:1500], re.I) and "10" in g_raw):
             out["actual_grade"] = "Black Label 10"
         else:
             m_num = re.search(r"(10|9\.5|9|8\.5|8|7\.5|7|6\.5|6|5\.5|5|4\.5|4|3\.5|3|2\.5|2|1\.5|1)", g_raw)
@@ -3517,6 +3650,7 @@ def parse_marketplace_html(html: str, page_url: str, company_hint: str = "") -> 
     out["set_name"] = cert_parsed.get("official_set") or out["set_name"]
     out["card_number"] = cert_parsed.get("official_number") or out["card_number"]
     out["actual_grade"] = cert_parsed.get("detected_grade") or out["actual_grade"]
+    out["pop_report"] = _extract_pop_report_from_html(html, combined)
     return out
 
 
@@ -3544,11 +3678,12 @@ def pull_card_from_link(card_id: int, req: PullFromLinkRequest):
         front_url = ""
         back_url = ""
 
-        if not info.get("cert_number") or not info.get("card_name"):
+        is_fanatics_link = "fanaticscollect.com" in url.lower()
+        if not info.get("cert_number") or not info.get("card_name") or (is_fanatics_link and not info.get("pop_report")):
             pw_url, pw_html, _ = fetch_html_with_playwright(url, visible=True, max_wait_s=90, window_bounds=bounds, wait_for_login=True)
             if pw_html and "just a moment" not in pw_html.lower():
                 parsed_pw = parse_marketplace_html(pw_html, pw_url, info.get("detected_company") or card["submission_company"])
-                for k in ("cert_number", "detected_company", "actual_grade", "card_name", "card_year", "set_name", "card_number"):
+                for k in ("cert_number", "detected_company", "actual_grade", "card_name", "card_year", "set_name", "card_number", "pop_report"):
                     if parsed_pw.get(k) and not info.get(k):
                         info[k] = parsed_pw[k]
                 front_url = parsed_pw.get("front_img_url") or ""
@@ -3557,6 +3692,18 @@ def pull_card_from_link(card_id: int, req: PullFromLinkRequest):
         cert_num = info.get("cert_number") or card["cert_number"] or ""
         company = info.get("detected_company") or card["submission_company"]
 
+        def _cert_sha256(rel_p: str) -> str:
+            if not rel_p:
+                return ""
+            try:
+                fp = UPLOADS_DIR / rel_p
+                if fp.exists():
+                    import hashlib
+                    return hashlib.sha256(fp.read_bytes()).hexdigest()
+            except Exception:
+                pass
+            return ""
+
         saved_front = ""
         saved_back = ""
         if front_url:
@@ -3564,11 +3711,14 @@ def pull_card_from_link(card_id: int, req: PullFromLinkRequest):
                 saved_front = download_image_to_certs(front_url, cert_num or f"link_{card_id}", "front")
             except Exception:
                 saved_front = ""
-        if back_url:
+        if back_url and back_url.split("?")[0].rstrip("/").lower() != (front_url or "").split("?")[0].rstrip("/").lower():
             try:
                 saved_back = download_image_to_certs(back_url, cert_num or f"link_{card_id}", "back")
             except Exception:
                 saved_back = ""
+        if saved_front and saved_back and _cert_sha256(saved_front) == _cert_sha256(saved_back):
+            delete_upload_if_local(saved_back)
+            saved_back = ""
 
         cert_res = {}
         if cert_num and (not saved_front or not info.get("card_name")):
@@ -3576,20 +3726,25 @@ def pull_card_from_link(card_id: int, req: PullFromLinkRequest):
 
         new_front = cert_res.get("front_image") or saved_front or card["cert_front_image"]
         new_back = cert_res.get("back_image") or saved_back or card["cert_back_image"]
+        if new_front and new_back and _cert_sha256(new_front) and _cert_sha256(new_front) == _cert_sha256(new_back):
+            if saved_back and new_back == saved_back:
+                delete_upload_if_local(saved_back)
+            new_back = ""
         new_name = cert_res.get("official_name") or info.get("card_name") or card["card_name"]
         new_year = cert_res.get("official_year") or info.get("card_year") or card["card_year"] or ""
         new_set = cert_res.get("official_set") or info.get("set_name") or card["set_name"] or ""
-        new_num = cert_res.get("official_number") or info.get("card_number") or card["card_number"] or ""
+        new_num = clean_card_number(cert_res.get("official_number") or info.get("card_number") or card["card_number"] or "")
         new_grade = cert_res.get("detected_grade") or info.get("actual_grade") or card["actual_grade"] or ""
         lookup_url = cert_res.get("lookup_url") or (build_cert_url(company, cert_num) if cert_num else card["cert_lookup_url"])
         new_status = resolve_card_status(card["status"], card["sold_price"], cert_num, new_grade, url)
+        new_pop = info.get("pop_report") or (card["pop_report"] if "pop_report" in card.keys() else "") or ""
 
         conn.execute(
             """
             UPDATE cards
             SET card_name = ?, card_year = ?, set_name = ?, card_number = ?,
                 cert_number = ?, cert_lookup_url = ?, cert_front_image = ?, cert_back_image = ?,
-                actual_grade = ?, actual_subgrades = ?, status = ?, fanatics_url = ?, updated_at = ?
+                actual_grade = ?, actual_subgrades = ?, status = ?, fanatics_url = ?, pop_report = ?, updated_at = ?
             WHERE id = ?
             """,
             (
@@ -3605,6 +3760,7 @@ def pull_card_from_link(card_id: int, req: PullFromLinkRequest):
                 cert_res.get("detected_subgrades") or card["actual_subgrades"] or "",
                 new_status,
                 url,
+                new_pop,
                 now_iso(),
                 card_id,
             ),
@@ -4946,6 +5102,7 @@ async def import_fanatics_csv(sub_id: int, file: UploadFile = File(...)):
                 curated_col = ""
                 mkt_raw = ""
                 link_col = ""
+                pop_col = ""
                 if not any([title, grade_col, cert_col]):
                     continue
                 total_rows += 1
@@ -4969,7 +5126,8 @@ async def import_fanatics_csv(sub_id: int, file: UploadFile = File(...)):
                 cert_col = extract_cert_number(cert_raw)
                 curated_col = row.get("curateddate", "") or row.get("datecurated", "") or row.get("curated", "")
                 mkt_raw = row.get("marketvalue", "") or row.get("estimatedvalue", "") or row.get("value", "")
-                link_col = row.get("url", "") or row.get("link", "") or row.get("itemurl", "") or row.get("listingurl", "")
+                link_col = row.get("url", "") or row.get("link", "") or row.get("itemurl", "") or row.get("listingurl", "") or row.get("fanaticsurl", "")
+                pop_col = re.sub(r"^pop\s*", "", (row.get("pop", "") or row.get("population", "") or row.get("popreport", "")), flags=re.I).strip()
                 if not any([title, grade_col, cert_col, curated_col, mkt_raw]):
                     continue
                 total_rows += 1
@@ -5046,6 +5204,7 @@ async def import_fanatics_csv(sub_id: int, file: UploadFile = File(...)):
                         language = CASE WHEN COALESCE(language_locked, 0) = 0 AND NULLIF(?, '') IS NOT NULL THEN ? ELSE language END,
                         actual_grade = ?, cert_number = ?, cert_lookup_url = ?,
                         fanatics_url = COALESCE(NULLIF(?, ''), fanatics_url),
+                        pop_report = COALESCE(NULLIF(?, ''), pop_report),
                         curated_date = ?, market_value = COALESCE(?, market_value),
                         market_value_source = CASE WHEN ? IS NOT NULL THEN 'Fanatics CSV' ELSE market_value_source END,
                         market_value_updated_at = CASE WHEN ? IS NOT NULL THEN ? ELSE market_value_updated_at END,
@@ -5063,6 +5222,7 @@ async def import_fanatics_csv(sub_id: int, file: UploadFile = File(...)):
                         cert_col or best_card["cert_number"] or "",
                         cert_url or best_card["cert_lookup_url"] or "",
                         link_col,
+                        pop_col,
                         curated_norm or best_card.get("curated_date") or "",
                         mkt_val,
                         mkt_val,
@@ -5712,6 +5872,209 @@ async def smart_import_submission(
         conn.close()
 
 
+
+
+@app.post("/api/submissions/{sub_id}/import-results")
+async def import_results_into_submission(sub_id: int, file: UploadFile = File(...)):
+    conn = get_db()
+    try:
+        sub = conn.execute("SELECT * FROM submissions WHERE id = ?", (sub_id,)).fetchone()
+        if not sub:
+            raise HTTPException(status_code=404, detail="Submission not found.")
+        company = sub["company"]
+        raw_bytes = await file.read()
+        parsed = parse_smart_submission_doc(raw_bytes, file.filename or "results.csv", company)
+        cards_data = parsed.get("cards") or []
+        if not cards_data:
+            raise HTTPException(status_code=400, detail="No cards or cert numbers found in that file.")
+
+        existing_cards = [
+            dict(r)
+            for r in conn.execute("SELECT * FROM cards WHERE submission_id = ? ORDER BY id ASC", (sub_id,)).fetchall()
+        ]
+        matched_ids = set()
+        updated_count = 0
+        created_count = 0
+        cards_to_pull = []
+        ts = now_iso()
+
+        def _norm_num(v: str) -> str:
+            return re.sub(r"^0+", "", (v or "").split("/")[0].strip().lower())
+
+        def _toks(v: str) -> set:
+            return {t for t in re.findall(r"[a-z0-9]{2,}", (v or "").lower()) if t not in ("pokemon", "card", "holo", "reverse")}
+
+        unmatched_parsed = []
+        for pc in cards_data:
+            cert_clean = extract_cert_number(pc.get("cert_number") or "") or (pc.get("cert_number") or "").strip()
+            best = None
+            best_score = 0
+
+            # Pass 1: exact cert_number match
+            if cert_clean:
+                for ec in existing_cards:
+                    if ec["id"] in matched_ids:
+                        continue
+                    if (ec.get("cert_number") or "").strip() == cert_clean:
+                        best = ec
+                        best_score = 999
+                        break
+
+            # Pass 2: card number + name token match
+            if not best:
+                p_num = _norm_num(pc.get("card_number") or "")
+                p_toks = _toks(pc.get("card_name") or "")
+                for ec in existing_cards:
+                    if ec["id"] in matched_ids:
+                        continue
+                    sc = 0
+                    e_num = _norm_num(ec.get("card_number") or "")
+                    if p_num and e_num and p_num == e_num:
+                        sc += 5
+                    e_toks = _toks(ec.get("card_name") or "")
+                    overlap = len(p_toks & e_toks)
+                    if overlap:
+                        sc += overlap * 2
+                    if sc > best_score and (overlap >= 1 or (p_num and e_num and p_num == e_num)):
+                        best = ec
+                        best_score = sc
+
+            if best:
+                matched_ids.add(best["id"])
+                new_cert = cert_clean or (best.get("cert_number") or "")
+                new_url = build_cert_url(company, new_cert) if new_cert else (best.get("cert_lookup_url") or "")
+                new_grade = (pc.get("actual_grade") or "").strip() or (best.get("actual_grade") or "")
+                new_zip = (pc.get("psa_images_zip_url") or "").strip() or (best.get("psa_images_zip_url") or "")
+                new_year = (pc.get("card_year") or "").strip() or (best.get("card_year") or "")
+                new_set = (pc.get("set_name") or "").strip() or (best.get("set_name") or "")
+                new_num = (pc.get("card_number") or "").strip() or (best.get("card_number") or "")
+                new_name = (best.get("card_name") or "").strip()
+                if (not new_name or new_name.lower().startswith("card #")) and (pc.get("card_name") or "").strip():
+                    new_name = pc["card_name"].strip()
+                new_lang = best.get("language") or ""
+                if not new_lang and not best.get("language_locked") and (pc.get("language") or "").strip():
+                    new_lang = pc["language"].strip()
+                new_mkt = best.get("market_value") if best.get("market_value") is not None else pc.get("market_value")
+                new_curated = (best.get("curated_date") or "").strip() or (pc.get("curated_date") or "").strip()
+                new_status = resolve_card_status(best["status"], best["sold_price"], new_cert, new_grade, best.get("fanatics_url") or "")
+
+                conn.execute(
+                    """
+                    UPDATE cards
+                    SET card_name = ?, card_year = ?, set_name = ?, card_number = ?, language = ?,
+                        cert_number = ?, cert_lookup_url = ?, actual_grade = ?, psa_images_zip_url = ?,
+                        market_value = ?, curated_date = ?, status = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        new_name, new_year, new_set, new_num, new_lang,
+                        new_cert, new_url, new_grade, new_zip,
+                        new_mkt, new_curated, new_status, ts, best["id"],
+                    ),
+                )
+                updated_count += 1
+                if new_cert and not best.get("cert_front_image"):
+                    cards_to_pull.append({
+                        "id": best["id"],
+                        "card_name": new_name,
+                        "cert_number": new_cert,
+                        "psa_images_zip_url": new_zip,
+                    })
+            else:
+                unmatched_parsed.append((pc, cert_clean))
+
+        # Pass 3: positional pairing if unmatched counts match (e.g. cert-only list for an existing PDF sub)
+        rem_existing = [ec for ec in existing_cards if ec["id"] not in matched_ids]
+        if unmatched_parsed and len(unmatched_parsed) == len(rem_existing):
+            for (pc, cert_clean), best in zip(unmatched_parsed, rem_existing):
+                matched_ids.add(best["id"])
+                new_cert = cert_clean or (best.get("cert_number") or "")
+                new_url = build_cert_url(company, new_cert) if new_cert else (best.get("cert_lookup_url") or "")
+                new_grade = (pc.get("actual_grade") or "").strip() or (best.get("actual_grade") or "")
+                new_zip = (pc.get("psa_images_zip_url") or "").strip() or (best.get("psa_images_zip_url") or "")
+                new_status = resolve_card_status(best["status"], best["sold_price"], new_cert, new_grade, best.get("fanatics_url") or "")
+                conn.execute(
+                    """
+                    UPDATE cards
+                    SET cert_number = ?, cert_lookup_url = ?, actual_grade = ?, psa_images_zip_url = ?,
+                        status = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (new_cert, new_url, new_grade, new_zip, new_status, ts, best["id"]),
+                )
+                updated_count += 1
+                if new_cert and not best.get("cert_front_image"):
+                    cards_to_pull.append({
+                        "id": best["id"],
+                        "card_name": best.get("card_name") or "",
+                        "cert_number": new_cert,
+                        "psa_images_zip_url": new_zip,
+                    })
+            unmatched_parsed = []
+
+        # Insert any remaining unmatched rows as new cards in this submission
+        for pc, cert_clean in unmatched_parsed:
+            c_url = build_cert_url(company, cert_clean) if cert_clean else ""
+            c_grade = (pc.get("actual_grade") or "").strip()
+            c_status = resolve_card_status("In Grading", None, cert_clean, c_grade, "")
+            c_cur = conn.execute(
+                """
+                INSERT INTO cards (
+                    submission_id, card_name, card_year, set_name, card_number, language,
+                    cert_number, cert_lookup_url, actual_grade, psa_images_zip_url,
+                    market_value, curated_date, status, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    sub_id,
+                    pc.get("card_name") or f"{company} Cert #{cert_clean}",
+                    pc.get("card_year") or "",
+                    pc.get("set_name") or "",
+                    pc.get("card_number") or "",
+                    pc.get("language") or "",
+                    cert_clean,
+                    c_url,
+                    c_grade,
+                    pc.get("psa_images_zip_url") or "",
+                    pc.get("market_value"),
+                    pc.get("curated_date") or "",
+                    c_status,
+                    ts,
+                    ts,
+                ),
+            )
+            created_count += 1
+            if cert_clean:
+                cards_to_pull.append({
+                    "id": c_cur.lastrowid,
+                    "card_name": pc.get("card_name") or "",
+                    "cert_number": cert_clean,
+                    "psa_images_zip_url": pc.get("psa_images_zip_url") or "",
+                })
+
+        # Update submission status/number if applicable
+        new_sub_num = (sub["submission_number"] or "").strip() or (parsed.get("submission_number") or "").strip()
+        new_sub_status = sub["status"]
+        if new_sub_status in ("Not Shipped", "In Grading") and (updated_count > 0 or created_count > 0):
+            new_sub_status = "Completed"
+        conn.execute(
+            "UPDATE submissions SET submission_number = ?, status = ?, updated_at = ? WHERE id = ?",
+            (new_sub_num, new_sub_status, ts, sub_id),
+        )
+        conn.commit()
+        return {
+            "ok": True,
+            "format_detected": parsed.get("format_detected") or "Grading Results",
+            "total_rows": len(cards_data),
+            "updated_count": updated_count,
+            "created_count": created_count,
+            "cards_to_pull": cards_to_pull,
+        }
+    finally:
+        conn.close()
+
+
 def _parse_money_str(val: str) -> float:
     s = re.sub(r"[^\d.\-]", "", (val or "").strip())
     try:
@@ -5816,6 +6179,275 @@ def parse_ebay_paid_shipped_csv(raw_bytes: bytes) -> list[dict]:
             "detected_cert": m_cert.group(1) if m_cert else "",
         })
     return items
+
+
+
+
+@app.post("/api/psa/import-collection-csv")
+async def import_psa_collection_csv(
+    file: UploadFile = File(...),
+    submission_id: str = Form(""),
+):
+    import csv as py_csv
+    raw_bytes = await file.read()
+    text = raw_bytes.decode("utf-8-sig", errors="replace")
+    reader = py_csv.DictReader(io.StringIO(text))
+    if not reader.fieldnames:
+        raise HTTPException(status_code=400, detail="CSV file appears empty.")
+
+    target_sub_id = int(submission_id) if (submission_id or "").strip().isdigit() else None
+    ts = now_iso()
+
+    def _clean_dash(v: str) -> str:
+        s = (v or "").strip()
+        return "" if s in ("-", "--", "N/A", "n/a") else s
+
+    def _clean_money(v: str) -> Optional[float]:
+        s = _clean_dash(v)
+        if not s:
+            return None
+        c = re.sub(r"[^0-9.\-]", "", s)
+        if not c:
+            return None
+        try:
+            return round(float(c), 2)
+        except ValueError:
+            return None
+
+    def _norm_date(v: str) -> str:
+        s = _clean_dash(v)
+        if not s:
+            return ""
+        for fmt in ("%m/%d/%Y", "%Y-%m-%d", "%m/%d/%y", "%Y/%m/%d", "%b %d, %Y"):
+            try:
+                return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
+            except ValueError:
+                pass
+        return s
+
+    rows_parsed = []
+    for raw_row in reader:
+        r = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k is not None}
+        cert = extract_cert_number(_clean_dash(r.get("cert number", "") or r.get("certnumber", "") or r.get("cert", "")))
+        item_title = _clean_dash(r.get("item", "") or r.get("title", ""))
+        subject = _clean_dash(r.get("subject", ""))
+        variety = _clean_dash(r.get("variety", ""))
+        card_name = subject
+        if variety and variety.lower() not in subject.lower():
+            card_name = f"{subject} ({variety})".strip()
+        if not card_name:
+            card_name = item_title
+        if not cert and not card_name:
+            continue
+
+        issuer = _clean_dash(r.get("grade issuer", "")).upper() or "PSA"
+        if issuer in ("BGS", "BECKETT"):
+            issuer = "Beckett"
+        grade_raw = _clean_dash(r.get("grade", ""))
+        year = _clean_dash(r.get("year", ""))
+        set_name = _clean_dash(r.get("set", ""))
+        card_num = clean_card_number(_clean_dash(r.get("card number", "")))
+        my_cost = _clean_money(r.get("my cost", ""))
+        price_est = _clean_money(r.get("price estimate", ""))
+        listing_status = _clean_dash(r.get("listing status", ""))
+        sold_status = _clean_dash(r.get("sold status", ""))
+        sold_date = _norm_date(r.get("sold date", ""))
+        sold_price = _clean_money(r.get("sold price", ""))
+        sold_fees = _clean_money(r.get("sold fees", ""))
+        sold_proceeds = _clean_money(r.get("sold proceeds", ""))
+        if sold_fees is None and sold_price is not None and sold_proceeds is not None and sold_price >= sold_proceeds:
+            sold_fees = round(sold_price - sold_proceeds, 2)
+        notes = _clean_dash(r.get("my notes", ""))
+
+        is_sold = sold_status.lower() == "sold" or sold_price is not None
+        status = "Sold" if is_sold else ("Listed" if listing_status else "Unsold")
+        sold_on = _clean_dash(r.get("sold on", ""))
+        vault_status = _clean_dash(r.get("vault status", ""))
+        source_col = _clean_dash(r.get("source", ""))
+        sale_source = ""
+        if is_sold:
+            low_ls = listing_status.lower()
+            low_src = source_col.lower()
+            low_so = sold_on.lower()
+            if "offer" in low_ls or "offer" in low_src or "offer" in low_so:
+                sale_source = "PSA Offer"
+            elif low_so == "ebay":
+                sale_source = "eBay"
+            elif "fanatics" in low_so:
+                sale_source = "Fanatics"
+            elif low_so in ("psa", "psa vault", "") or vault_status or "vault" in low_src:
+                sale_source = "PSA Vault"
+            else:
+                sale_source = sold_on
+
+        rows_parsed.append({
+            "cert_number": cert,
+            "company": issuer,
+            "card_name": card_name,
+            "card_year": year,
+            "set_name": set_name,
+            "card_number": card_num,
+            "actual_grade": grade_raw,
+            "acquisition_cost": my_cost,
+            "market_value": price_est,
+            "status": status,
+            "sold_price": sold_price,
+            "selling_fees": sold_fees if sold_fees is not None else 0.0,
+            "sold_date": sold_date,
+            "sale_source": sale_source,
+            "notes": notes,
+        })
+
+    if not rows_parsed:
+        raise HTTPException(status_code=400, detail="No valid PSA collection rows found in CSV.")
+
+    conn = get_db()
+    try:
+        all_cards = [dict(r) for r in conn.execute("SELECT * FROM cards").fetchall()]
+        def _norm_cert_key(v: str) -> str:
+            s = (v or "").strip()
+            return s.lstrip("0") or s
+
+        by_cert_target = {}
+        by_cert_any = {}
+        target_sub_cards = []
+        for c in all_cards:
+            if target_sub_id and c["submission_id"] == target_sub_id:
+                target_sub_cards.append(c)
+            cn = _norm_cert_key(c.get("cert_number") or "")
+            if not cn:
+                continue
+            if target_sub_id and c["submission_id"] == target_sub_id:
+                by_cert_target.setdefault(cn, []).append(c)
+            by_cert_any.setdefault(cn, []).append(c)
+
+        matched_count = 0
+        matched_ids = set()
+        updated_sub_ids = set()
+        unmatched = []
+
+        for item in rows_parsed:
+            cn = _norm_cert_key(item["cert_number"])
+            match = None
+            if target_sub_id:
+                cand_list = by_cert_target.get(cn) if cn else None
+                if cand_list:
+                    match = cand_list.pop(0)
+                else:
+                    p_num = re.sub(r"^0+", "", (item.get("card_number") or "").split("/")[0].strip().lower())
+                    p_toks = {t for t in re.findall(r"[a-z0-9]{3,}", (item.get("card_name") or "").lower()) if t not in ("pokemon", "card", "holo", "reverse")}
+                    p_gr = re.sub(r"[^0-9.]", "", item.get("actual_grade") or "")
+                    best_sc = 0
+                    for tc in target_sub_cards:
+                        if tc["id"] in matched_ids:
+                            continue
+                        t_num = re.sub(r"^0+", "", (tc.get("card_number") or "").split("/")[0].strip().lower())
+                        t_toks = {t for t in re.findall(r"[a-z0-9]{3,}", (tc.get("card_name") or "").lower()) if t not in ("pokemon", "card", "holo", "reverse")}
+                        t_gr = re.sub(r"[^0-9.]", "", tc.get("actual_grade") or "")
+                        if p_gr and t_gr and p_gr != t_gr:
+                            continue
+                        overlap = len(p_toks & t_toks)
+                        if overlap < 1:
+                            continue
+                        sc = overlap * 3 + (5 if p_num and t_num and p_num == t_num else 0)
+                        if p_num and t_num and p_num != t_num:
+                            continue
+                        if sc > best_sc:
+                            best_sc = sc
+                            match = tc
+            else:
+                cand_list = by_cert_any.get(cn) if cn else None
+                if cand_list:
+                    match = cand_list.pop(0)
+
+            if match:
+                matched_ids.add(match["id"])
+                new_grade = item["actual_grade"] or match.get("actual_grade") or ""
+                new_mkt = item["market_value"] if item["market_value"] is not None else match.get("market_value")
+                new_acq = item["acquisition_cost"] if (item["acquisition_cost"] is not None and not float(match.get("acquisition_cost") or 0)) else match.get("acquisition_cost")
+                new_sold_price = item["sold_price"] if item["sold_price"] is not None else match.get("sold_price")
+                new_fees = item["selling_fees"] if item["sold_price"] is not None else float(match.get("selling_fees") or 0.0)
+                new_sold_date = item["sold_date"] or match.get("sold_date") or ""
+                new_sale_source = item["sale_source"] or match.get("sale_source") or ""
+                new_status = item["status"] if item["status"] == "Sold" else (match.get("status") if match.get("status") == "Sold" else item["status"])
+                new_notes = match.get("notes") or item["notes"] or ""
+                conn.execute(
+                    """
+                    UPDATE cards
+                    SET cert_number = COALESCE(NULLIF(cert_number, ''), ?),
+                        actual_grade = ?, market_value = ?, acquisition_cost = ?,
+                        sold_price = ?, selling_fees = ?, sold_date = ?, sale_source = ?, status = ?, notes = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (item["cert_number"], new_grade, new_mkt, new_acq, new_sold_price, new_fees, new_sold_date, new_sale_source, new_status, new_notes, ts, match["id"]),
+                )
+                matched_count += 1
+                updated_sub_ids.add(match["submission_id"])
+            else:
+                unmatched.append(item)
+
+        created_sub_id = None
+        created_count = 0
+        if unmatched and not target_sub_id:
+            sub_title = f"PSA Vault / Offers • {Path(file.filename or 'Import').stem.replace('_', ' ').strip()}"
+            cur = conn.execute(
+                """
+                INSERT INTO submissions (title, company, submission_number, submitted_date, status, submit_channel, notes, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (sub_title, "PSA", "", datetime.now().strftime("%Y-%m-%d"), "Completed", "PSA Vault", f"Imported {len(unmatched)} unmatched cards from PSA Collection CSV", ts, ts),
+            )
+            created_sub_id = cur.lastrowid
+            for item in unmatched:
+                cn = item["cert_number"]
+                c_url = build_cert_url(item["company"], cn) if cn else ""
+                conn.execute(
+                    """
+                    INSERT INTO cards (
+                        submission_id, card_name, card_year, set_name, card_number,
+                        acquisition_cost, cert_number, cert_lookup_url, actual_grade,
+                        market_value, market_value_source, sold_price, selling_fees, sold_date, sale_source,
+                        status, notes, created_at, updated_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        created_sub_id,
+                        item["card_name"],
+                        item["card_year"],
+                        item["set_name"],
+                        item["card_number"],
+                        item["acquisition_cost"] or 0.0,
+                        cn,
+                        c_url,
+                        item["actual_grade"],
+                        item["market_value"],
+                        "PSA Estimate" if item["market_value"] is not None else "",
+                        item["sold_price"],
+                        item["selling_fees"],
+                        item["sold_date"],
+                        item["sale_source"],
+                        item["status"],
+                        item["notes"],
+                        ts,
+                        ts,
+                    ),
+                )
+                created_count += 1
+
+        conn.commit()
+        return {
+            "ok": True,
+            "total_rows": len(rows_parsed),
+            "matched_count": matched_count,
+            "updated_submissions_count": len(updated_sub_ids),
+            "updated_submission_ids": sorted(updated_sub_ids),
+            "created_submission_id": created_sub_id,
+            "created_count": created_count,
+            "unmatched_count": len(unmatched),
+        }
+    finally:
+        conn.close()
 
 
 @app.post("/api/ebay/import-sales")
@@ -5955,8 +6587,13 @@ async def import_ebay_sales(
                         cnum = (c.get("card_number") or "").strip().lower()
                         tokens = [
                             w for w in re.findall(r"[a-z0-9]+", cname)
-                            if len(w) >= 4 and w not in _STOP_TOKENS and not w.isdigit()
+                            if len(w) >= 3 and w not in _STOP_TOKENS and not w.isdigit()
                         ]
+                        if not tokens:
+                            tokens = [
+                                w for w in re.findall(r"[a-z0-9]+", cname)
+                                if len(w) >= 2 and w not in _STOP_TOKENS and not w.isdigit()
+                            ]
                         if not tokens:
                             continue
                         # 4. Require strong token overlap against cleaned eBay title
@@ -6092,7 +6729,7 @@ def confirm_ebay_sales(req: EbayConfirmRequest):
             cur = conn.execute(
                 """
                 UPDATE cards
-                SET status = 'Sold', sold_price = ?, selling_fees = ?, sold_date = ?,
+                SET status = 'Sold', sold_price = ?, selling_fees = ?, sold_date = ?, sale_source = 'eBay',
                     ebay_order_number = ?, ebay_item_number = ?,
                     ebay_shipping_collected = ?, ebay_tax_collected = ?, updated_at = ?
                 WHERE id = ?
@@ -6125,11 +6762,11 @@ def confirm_ebay_sales(req: EbayConfirmRequest):
                 conn.execute(
                     """
                     INSERT INTO cards (
-                        submission_id, card_name, cert_number, status, sold_price, selling_fees, sold_date,
+                        submission_id, card_name, cert_number, status, sold_price, selling_fees, sold_date, sale_source,
                         ebay_order_number, ebay_item_number, ebay_shipping_collected, ebay_tax_collected,
                         created_at, updated_at
                     )
-                    VALUES (?, ?, ?, 'Sold', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, 'Sold', ?, ?, ?, 'eBay', ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         created_sub_id,
@@ -6790,12 +7427,13 @@ def sync_fanatics_collection(sub_id: int, req: PullFromLinkRequest):
                 """
                 UPDATE cards
                 SET fanatics_url = COALESCE(NULLIF(?, ''), fanatics_url),
+                    pop_report = COALESCE(NULLIF(?, ''), pop_report),
                     cert_front_image = COALESCE(NULLIF(?, ''), cert_front_image),
                     cert_back_image = COALESCE(NULLIF(?, ''), cert_back_image),
                     updated_at = ?
                 WHERE id = ?
                 """,
-                (new_url, new_front, new_back, now_iso(), c["id"]),
+                (new_url, str(match.get("pop_report") or "").strip(), new_front, new_back, now_iso(), c["id"]),
             )
             matched_count += 1
         conn.commit()
@@ -6933,7 +7571,7 @@ def bulk_update_card_status(req: BulkStatusRequest):
     try:
         placeholders = ",".join("?" for _ in req.card_ids)
         cur = conn.execute(
-            f"UPDATE cards SET status = ?, sold_price = NULL, updated_at = ? WHERE id IN ({placeholders})",
+            f"UPDATE cards SET status = ?, sold_price = NULL, sale_source = '', updated_at = ? WHERE id IN ({placeholders})",
             [st, now_iso(), *req.card_ids],
         )
         conn.commit()
@@ -7386,7 +8024,7 @@ def _read_app_version() -> str:
         v = ver_file.read_text("utf-8").strip().lstrip("vV")
         if v:
             return v
-    return "0.94.2.0"
+    return "0.94.2.04"
 
 
 

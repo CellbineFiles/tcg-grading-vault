@@ -126,9 +126,33 @@ def generate_card_infographic(card: dict, uploads_dir: Path, theme_name: str = "
     _draw_round_rect(draw, (64, 58, 154, 98), 10, fill=comp_color)
     draw.text((84, 66), company, font=f_badge, fill=(255, 255, 255))
 
-    grade_txt = card.get("actual_grade") or card.get("status") or "In Grading"
-    _draw_round_rect(draw, (170, 58, 390, 98), 10, fill=(30, 41, 59), outline=theme["gem"], width=2)
-    draw.text((188, 66), f"Grade: {grade_txt}"[:18], font=f_badge, fill=theme["gem"])
+    grade_txt = str(card.get("actual_grade") or card.get("status") or "In Grading").strip()
+    if grade_txt == "10" and (card.get("submission_company") or "").upper() == "CGC" and "pristine" in f"{card.get('card_name') or ''} {card.get('notes') or ''}".lower():
+        grade_txt = "Pristine 10"
+    grade_badge_label = f"Grade: {grade_txt}"
+    try:
+        gb_box = draw.textbbox((0, 0), grade_badge_label, font=f_badge)
+        gb_w = max(180, (gb_box[2] - gb_box[0]) + 38)
+    except Exception:
+        gb_w = max(200, len(grade_badge_label) * 12 + 38)
+    grade_x2 = min(620, 170 + gb_w)
+    _draw_round_rect(draw, (170, 58, grade_x2, 98), 10, fill=(30, 41, 59), outline=theme["gem"], width=2)
+    draw.text((188, 66), grade_badge_label, font=f_badge, fill=theme["gem"])
+
+    pop_raw = (card.get("pop_report") or "").strip()
+    pop_txt = ""
+    if pop_raw:
+        pop_txt = pop_raw if pop_raw.lower().startswith("pop") else f"Pop {pop_raw}"
+        pop_show = pop_txt[:22]
+        pop_x1 = grade_x2 + 14
+        try:
+            pb_box = draw.textbbox((0, 0), pop_show, font=f_badge)
+            pop_w = max(110, (pb_box[2] - pb_box[0]) + 34)
+        except Exception:
+            pop_w = max(130, min(280, len(pop_show) * 12 + 36))
+        if pop_x1 + pop_w < W - 330:
+            _draw_round_rect(draw, (pop_x1, 58, pop_x1 + pop_w, 98), 10, fill=(30, 41, 59), outline=theme["accent"], width=2)
+            draw.text((pop_x1 + 16, 66), pop_show, font=f_badge, fill=(226, 232, 240))
 
     draw.text((W - 310, 66), "TCG GRADING VAULT", font=f_kicker, fill=(148, 163, 184))
 
@@ -153,7 +177,9 @@ def generate_card_infographic(card: dict, uploads_dir: Path, theme_name: str = "
         sub_line = card.get("submission_title") or ""
     if card.get("cert_number"):
         sub_line = f"{sub_line}  •  Cert #{card['cert_number']}".strip(" •")
-    draw.text((rx, 178), sub_line[:52], font=f_sub, fill=(148, 163, 184))
+    if pop_txt:
+        sub_line = f"{sub_line}  •  {pop_txt}".strip(" •")
+    draw.text((rx, 178), sub_line[:62], font=f_sub, fill=(148, 163, 184))
 
     acq = float(card.get("acquisition_cost") or 0)
     grd = float(card.get("grading_cost") or 0)
